@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT工具箱 - IM-Plus</title>
+    <link rel="stylesheet" href="common.css">
+    <style>
+        /* ===== 工具箱模块专用样式 ===== */
+        .tools-page { padding: 24px 28px; }
+
+        /* 页面头部 */
+        .tools-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 24px;
+        }
+        .tools-header h1 { font-size: 20px; font-weight: 700; }
+        .tools-search-box {
+            display: flex; align-items: center; gap: 10px;
+            background: var(--bg-white); border: 1px solid var(--border-color);
+            border-radius: var(--radius-md); padding: 0 16px; width: 340px; height: 40px;
+            transition: all 0.2s;
+        }
+        .tools-search-box:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-bg); }
+        .tools-search-box .icon { color: var(--text-tertiary); font-size: 15px; }
+        .tools-search-box input {
+            flex: 1; border: none; background: transparent; font-size: 14px;
+            color: var(--text-primary);
+        }
+        .tools-search-box input::placeholder { color: var(--text-tertiary); }
+
+        /* 分类标签栏 */
+        .cat-tabs { display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+        .cat-tab {
+            padding: 7px 18px; border: 1px solid var(--border-color);
+            background: var(--bg-white); border-radius: 20px;
+            font-size: 13px; color: var(--text-secondary); cursor: pointer;
+            transition: all 0.2s; font-weight: 500;
+        }
+        .cat-tab:hover { border-color: var(--color-primary); color: var(--color-primary); }
+        .cat-tab.active {
+            background: var(--color-primary-bg); border-color: var(--color-primary);
+            color: var(--color-primary);
+        }
+
+        /* 工具网格 - Launchpad 风格 */
+        .tools-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 16px;
+        }
+
+        /** 工具卡片 */
+        .tool-card {
+            background: var(--bg-white); border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg); padding: 26px 20px;
+            text-align: center; cursor: pointer;
+            transition: all 0.25s; position: relative; overflow: hidden;
+        }
+        .tool-card::after {
+            content: ''; position: absolute; inset: 0;
+            background: linear-gradient(135deg, transparent 60%, rgba(51,112,255,0.03) 100%);
+            opacity: 0; transition: opacity 0.25s;
+        }
+        .tool-card:hover {
+            box-shadow: var(--shadow-lg); border-color: transparent;
+            transform: translateY(-5px);
+        }
+        .tool-card:hover::after { opacity: 1; }
+
+        .tool-icon-wrap {
+            width: 58px; height: 58px; margin: 0 auto 14px;
+            border-radius: var(--radius-md);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 27px; position: relative; z-index: 1;
+        }
+        .ti-screenshot { background: linear-gradient(135deg, #EC4899, #F43F5E); }
+        .ti-qrcode { background: linear-gradient(135deg, #3B82F6, #06B6D4); }
+        .ti-json { background: linear-gradient(135deg, #F59E0B, #EF4444); }
+        .ti-base64 { background: linear-gradient(135deg, #8B5CF6, #EC4899); }
+        .ti-timestamp { background: linear-gradient(135deg, #10B981, #059669); }
+        .ti-regex { background: linear-gradient(135deg, #6366F1, #8B5CF6); }
+        .ti-color { background: linear-gradient(135deg, #F97316, #EF4444); }
+        .ti-markdown { background: linear-gradient(135deg, #14B8A6, #06B6D4); }
+        .ti-hash { background: linear-gradient(135deg, #64748B, #475569); }
+        .ti-codefmt { background: linear-gradient(135deg, #0EA5E9, #6366F1); }
+        .ti-cron { background: linear-gradient(135deg, #84CC16, #22C55E); }
+        .ti-ipinfo { background: linear-gradient(135deg, #A78BFA, #EC4899); }
+
+        .tool-name { font-size: 14px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px; position: relative; z-index: 1; }
+        .tool-desc { font-size: 12px; color: var(--text-tertiary); line-height: 1.45; position: relative; z-index: 1; }
+
+        /* 收藏星标 */
+        .tool-fav {
+            position: absolute; top: 12px; right: 12px;
+            font-size: 16px; cursor: pointer; opacity: 0; transition: all 0.2s;
+            z-index: 2; color: var(--text-tertiary);
+        }
+        .tool-card:hover .tool-fav { opacity: 1; }
+        .tool-fav:hover, .tool-fav.favorited { opacity: 1 !important; color: #FFB800; transform: scale(1.1); }
+
+        /* 使用量标签 */
+        .tool-use-count {
+            display: inline-block; font-size: 10px; color: var(--text-tertiary);
+            background: var(--bg-body); padding: 2px 8px; border-radius: 10px;
+            margin-top: 8px; position: relative; z-index: 1;
+        }
+
+        /* 工具详情面板（点击后展示） */
+        .tool-detail-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.3);
+            display: none; align-items: center; justify-content: center; z-index: 1000;
+        }
+        .tool-detail-overlay.show { display: flex; animation: fadeIn 0.2s ease; }
+        @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+        .tool-detail-panel {
+            background: var(--bg-white); border-radius: var(--radius-xl);
+            width: 600px; max-height: 80vh; overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+        }
+        .tdp-header {
+            display: flex; align-items: center; gap: 16px;
+            padding: 24px 28px; border-bottom: 1px solid var(--border-color);
+        }
+        .tdp-icon-lg {
+            width: 52px; height: 52px; border-radius: var(--radius-md);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 26px; color: white;
+        }
+        .tdp-info h2 { font-size: 18px; font-weight: 700; }
+        .tdp-info p { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+        .tdp-close {
+            margin-left: auto; width: 32px; height: 32px; display: flex;
+            align-items: center; justify-content: center; border: none;
+            background: transparent; border-radius: var(--radius-sm); cursor: pointer;
+            color: var(--text-tertiary); font-size: 18px;
+        }
+        .tdp-close:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+        .tdp-body { padding: 24px 28px; }
+        .tdp-section { margin-bottom: 20px; }
+        .tdp-section-title {
+            font-size: 13px; font-weight: 600; color: var(--text-tertiary);
+            margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        .tdp-input-area {
+            width: 100%; min-height: 100px; padding: 12px 16px;
+            border: 1px solid var(--border-color); border-radius: var(--radius-md);
+            font-size: 13px; resize: vertical; font-family: inherit;
+            transition: border-color 0.2s;
+        }
+        .tdp-input-area:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-bg); outline: none; }
+        .tdp-output-area {
+            width: 100%; min-height: 120px; padding: 12px 16px;
+            background: var(--bg-body); border: 1px solid var(--border-color);
+            border-radius: var(--radius-md); font-family: 'JetBrains Mono','Fira Code',monospace;
+            font-size: 12.5px; line-height: 1.6; color: var(--text-primary);
+            white-space: pre-wrap; word-break: break-all;
+        }
+        .tdp-actions {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 16px 28px; border-top: 1px solid var(--border-color);
+            background: var(--bg-body);
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-layout">
+
+    <!-- ========== 左侧导航栏 (公共) ========== -->
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <div class="logo-icon">IM</div><span class="logo-text">IM-Plus</span>
+        </div>
+        <div class="nav-group-title">工作台</div>
+        <nav class="nav-list">
+            <a class="nav-item" href="chat.html"><span class="nav-icon">💬</span><span class="nav-label">对话</span><span class="nav-badge">5</span></a>
+            <a class="nav-item" href="schedule.html"><span class="nav-icon">📅</span><span class="nav-label">日程</span></a>
+            <a class="nav-item" href="robot.html"><span class="nav-icon">🤖</span><span class="nav-label">机器人</span></a>
+            <a class="nav-item" href="agent.html"><span class="nav-icon">⚡</span><span class="nav-label">Agent</span><span class="nav-badge" style="background:var(--color-warning)">3</span></a>
+        </nav>
+        <div class="nav-group-title">工具</div>
+        <nav class="nav-list">
+            <a class="nav-item active" href="tools.html"><span class="nav-icon">🧰</span><span class="nav-label">IT工具箱</span></a>
+            <a class="nav-item" href="settings.html"><span class="nav-icon">⚙️</span><span class="nav-label">设置</span></a>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="sidebar-user">
+                <div class="user-avatar" style="background:linear-gradient(135deg,#667eea,#764ba2)">WY</div>
+                <div class="user-info"><div class="user-name">王元</div><div class="user-email">wy@im-plus.com</div></div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ========== 右侧主内容区 ========== -->
+    <main class="main-area">
+        <header class="top-header">
+            <div class="search-bar">
+                <span class="search-icon">🔍</span>
+                <input type="text" placeholder="搜索IT工具..." id="globalSearch">
+                <span class="search-shortcut">⌘K</span>
+            </div>
+            <div class="header-actions">
+                <button class="header-action-btn" title="收藏夹">⭐</button>
+                <button class="header-action-btn" title="使用历史">📊</button>
+            </div>
+        </header>
+
+        <div class="content-area">
+            <div class="tools-page">
+
+                <!-- 头部 -->
+                <div class="tools-header">
+                    <h1>IT 工具箱</h1>
+                    <div class="tools-search-box">
+                        <span class="icon">🔍</span>
+                        <input type="text" placeholder="搜索工具名称或功能..." id="toolSearchInput"
+                            oninput="filterTools(this.value)">
+                    </div>
+                </div>
+
+                <!-- 分类标签 -->
+                <div class="cat-tabs" id="catTabs">
+                    <span class="cat-tab active" onclick="switchCat(this,'all')">全部</span>
+                    <span class="cat-tab" onclick="switchCat(this,'image')">图片工具</span>
+                    <span class="cat-tab" onclick="switchCat(this,'codec')">编解码</span>
+                    <span class="cat-tab" onclick="switchCat(this,'dev')">开发工具</span>
+                    <span class="cat-tab" onclick="switchCat(this,'design')">设计辅助</span>
+                    <span class="cat-tab" onclick="switchCat(this,'security')">安全相关</span>
+                    <span class="cat-tab" onclick="switchCat(this,'other')">其他</span>
+                </div>
+
+                <!-- 工具网格 -->
+                <div class="tools-grid" id="toolsGrid">
+
+                    <!-- 截图工具 -->
+                    <div class="tool-card" data-cat="image" onclick="openTool('截图工具')">
+                        <span class="tool-fav" onclick="event.stopPropagation();toggleFav(this)">☆</span>
+                        <div class="tool-icon-wrap ti-screenshot">📸</div>
+                        <div class="tool-name">截图工具</div>
+                        <div class="tool-desc">区域/全屏/滚动长截图，支持标注编辑</div>
+                        <span class="tool-use-count">已使用 128 次</span>
+                    </div>
+
+                    <!-- 二维码生成 -->
+                    <div class="tool-card" data-cat="image" onclick="openTool('二维码生成')">
+                        <span class="tool-fav favorited" onclick="event.stopPropagation();toggleFav(this)">★</span>
+                        <div class="tool-icon-wrap ti-qrcode">📱</div>
+                        <div class="tool-name">二维码生成</div>
+                        <div class="tool-desc">文本 / URL / WiFi / vCard 二维码</div>
+                        <span class="tool-use-count">已使用 86 次</span>
+                    </div>
+
+                    <!-- JSON格式化 -->
+                    <div class="tool-card" data-cat="dev" onclick="openTool('JSON格式化')">
+                        <span class="tool-fav" onclick="event.stopPropagation();toggleFav(this)">☆</span>
+                        <div class="tool-icon-wrap ti-json">🔧</div>
+                        <div class="tool-name">JSON 格式化</div>
+                        <div class="tool-desc">美化 / 压缩 / 校验 / JSONPath 查询</div>
+                        <span class="tool-use-count">已使用 342 次</span>
+                    </div>
+
+                    <!-- Base64编解码 -->
+                    <div class="tool-card" data-cat="codec" onclick="openTool('Base64编解码')">
+                        <span class="tool-fav" onclick="event.stopPropagation();toggleFav(this)">☆</span>
+                        <div class="tool-icon-wrap ti-base64">🔄</div>
+                        <div class="tool-name">Base64 编解码</div>
+                        <div class="tool-desc">文本与 Base64 互转，支持图片编码</div>
+                        <span class="tool-use-count">已使用 95 次</span>
+                    </div>
+
+                    <!-- 时间戳转换 -->
+                    <div class="tool-card" data-cat="dev" onclick="openTool('时间戳转换')">
+                        <span class="tool-fav favorited" onclick="event.stopPropagation();toggleFav(this)">★</span>
+                        <div class="tool-icon-wrap ti-timestamp">⏰</div>
+                        <div class="tool-name">时间戳转换</div>
+                        <div class="tool-desc">Unix 时间戳 ↔ 日期互转，多时区支持</div>
+                        <span class="tool-use-count">已使用 210 次</span>
+                    </div>
+
+                    <!-- 正则表达式测试 -->
+                    <div class="tool-card" data-cat="dev" onclick="openTool('正则表达式')">
+                        <span class="tool-fav" onclick="event.stopPropagation();toggleFav(this)">☆</span>
+                        <div class="tool-icon-wrap ti-regex">✨</div>
+                        <div class="tool-name">正则表达式</div>
+                        <div class="tool-desc">实时匹配测试、可视化、常用正则库</div>
+                        <span class="tool-use-count">已使用 178 次</span>
+                    </div>
+
+                    <!-- 颜色选择器 -->
+                    <div class="tool-card" data-cat="design" onclick="openTool('颜色选择器')">
+                        <span class="tool-fav" onclick="event.stopPropagation();toggleFav(this)">☆</span>
+                        <div class="tool-icon-wrap ti-color">🎨</div>
+                        <div class="tool-name">颜色选择器</div>
+                        <div class="tool-desc">取色 / 调色板 / 格式转换 (HEX/RGB/HSL)</div>
+                        <span class="tool-use-count">已使用 67 次</span>
+                    </div>
+
+                    <!-- Markdown 编辑器 -->
+                    <div class="tool-card" data-cat="dev" onclick="openTool('Markdown编辑')">
+                        <span class="tool-fav" onclick="event.stopPropagation();toggleFav(this)">☆</span>
+                        <div class="tool-icon-wrap ti-markdown">📝</div>
+                        <div class="tool-name">Markdown 编辑</div>
+                        <div class="tool-desc">实时预览、导出 HTML/PDF/DOCX</div>
+                        <span class="tool-use-count">已使用 145 次</span>
+                    </div>
+
+                    <!-- 哈希计算 -->
+                    <div class="tool-card" data-cat="security" onclick="openTool('哈希计算')">
+                        <span class="tool-fav" onclick="event.stopPropagation();toggleFav(this)">☆</span>
+                        <div class="tool-icon-wrap ti-hash">#️⃣</div>
+                        <div class="tool-name">哈希计算</div>
+                        <div class="tool-desc">MD5 / SHA256 / SHA512 / SM3</div>
+                        <span class="tool-use-count">已使用 54 次</span>
+                    </div>
+
+                    <!-- 代码格式化 -->
+                    <div class="tool-card" data-cat="dev" onclick="openTool('代码格式化')">
+                        <span class="tool-fav" onclick="event.stopPropagation();toggleFav(this)">☆</span>
+                        <div class="tool-icon-wrap ti-codefmt">&lt;/&gt;</div>
+                        <div class="tool-name">代码格式化</div>
+                        <div class="tool-desc">多语言代码美化、压缩、语法高亮</div>
+                        <span class="tool-use-count">已使用 198 次</span>
+                    </div>
+
+                    <!-- Cron 表达式 -->
+                    <div class="tool-card" data-cat="dev" onclick="openTool('Cron解析')">
+                        <span class="tool-fav" onclick="event.stopPropagation();toggleFav(this)">☆</span>
+                        <div class="tool-icon-wrap ti-cron">⏱️</div>
+                        <div class="tool-name">Cron 解析</div>
+                        <div class="tool-desc">Cron 表达式解析、可视化、反解析</div>
+                        <span class="tool-use-count">已使用 43 次</span>
+                    </div>
+
+                    <!-- IP信息查询 -->
+                    <div class="tool-card" data-cat="other" onclick="openTool('IP信息查询')">
+                        <span class="tool-fav" onclick="event.stopPropagation();toggleFav(this)">☆</span>
+                        <div class="tool-icon-wrap ti-ipinfo">🌐</div>
+                        <div class="tool-name">IP 信息查询</div>
+                        <div class="tool-desc">IP 归属地、运营商、地理位置查询</div>
+                        <span class="tool-use-count">已使用 31 次</span>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- 工具详情面板 -->
+<div class="tool-detail-overlay" id="toolDetailOverlay">
+    <div class="tool-detail-panel">
+        <div class="tdp-header">
+            <div class="tdp-icon-lg ti-json" id="tdpIcon">🔧</div>
+            <div class="tdp-info">
+                <h2 id="tdpTitle">JSON 格式化</h2>
+                <p id="tdpDesc">美化 / 压缩 / 校验 JSON 数据</p>
+            </div>
+            <button class="tdp-close" onclick="closeToolDetail()">✕</button>
+        </div>
+        <div class="tdp-body">
+            <div class="tdp-section">
+                <div class="tdp-section-title">输入</div>
+                <textarea class="tdp-input-area" id="tdpInput" placeholder="在此输入内容..."></textarea>
+            </div>
+            <div class="tdp-section" style="display:flex;justify-content:center;">
+                <button class="btn btn-primary" onclick="runTool()" style="padding:8px 28px;">▶ 执行转换</button>
+            </div>
+            <div class="tdp-section">
+                <div class="tdp-section-title">输出结果</div>
+                <div class="tdp-output-area" id="tdpOutput">// 输出结果将显示在这里...</div>
+            </div>
+        </div>
+        <div class="tdp-actions">
+            <div style="font-size:12px;color:var(--text-tertiary);">
+                提示：支持拖拽文件到输入区域
+            </div>
+            <div style="display:flex;gap:8px;">
+                <button class="btn btn-default" onclick="copyOutput()">📋 复制结果</button>
+                <button class="btn btn-default" onclick="clearTool()">🗑️ 清空</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/** 当前选中的分类 */
+let currentCategory = 'all';
+
+/**
+ * 切换分类标签
+ */
+function switchCat(el, cat) {
+    document.querySelectorAll('.cat-tabs .cat-tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    currentCategory = cat;
+
+    const cards = document.querySelectorAll('.tool-card');
+    cards.forEach(card => {
+        if (cat === 'all' || card.dataset.cat === cat) {
+            card.style.display = '';
+        } else {
+            card.style.display = 'none';
+        }
+    });
+}
+
+/**
+ * 搜索过滤工具
+ */
+function filterTools(keyword) {
+    const cards = document.querySelectorAll('.tool-card');
+    const kw = keyword.toLowerCase().trim();
+    cards.forEach(card => {
+        const name = card.querySelector('.tool-name').textContent.toLowerCase();
+        const desc = card.querySelector('.tool-desc').textContent.toLowerCase();
+        const match = name.includes(kw) || desc.includes(kw);
+        const catMatch = currentCategory === 'all' || card.dataset.cat === currentCategory;
+        card.style.display = (match && catMatch) ? '' : 'none';
+    });
+}
+
+/**
+ * 切换收藏状态
+ */
+function toggleFav(el) {
+    el.classList.toggle('favorited');
+    el.textContent = el.classList.contains('favorited') ? '★' : '☆';
+}
+
+/**
+ * 打开工具详情面板
+ */
+function openTool(toolName) {
+    const overlay = document.getElementById('toolDetailOverlay');
+    document.getElementById('tdpTitle').textContent = toolName;
+
+    // 根据工具名设置图标和描述
+    const iconMap = {
+        '截图工具': ['ti-screenshot', '📸', '区域/全屏/滚动长截图，支持标注编辑'],
+        '二维码生成': ['ti-qrcode', '📱', '文本 / URL / WiFi / vCard 二维码'],
+        'JSON格式化': ['ti-json', '🔧', '美化 / 压缩 / 校验 JSON 数据'],
+        'Base64编解码': ['ti-base64', '🔄', '文本与 Base64 互转'],
+        '时间戳转换': ['ti-timestamp', '⏰', 'Unix 时间戳 ↔ 日期互转'],
+        '正则表达式': ['ti-regex', '✨', '实时匹配测试与可视化'],
+        '颜色选择器': ['ti-color', '🎨', '取色 / 调色板 / 格式转换'],
+        'Markdown编辑': ['ti-markdown', '📝', 'Markdown 实时预览与导出'],
+        '哈希计算': ['ti-hash', '#️⃣', 'MD5 / SHA256 / SM3 哈希值计算'],
+        '代码格式化': ['ti-codefmt', '</>', '多语言代码美化压缩'],
+        'Cron解析': ['ti-cron', '⏱️', 'Cron 表达式解析与可视化'],
+        'IP信息查询': ['ti-ipinfo', '🌐', 'IP 归属地与位置查询']
+    };
+
+    const info = iconMap[toolName] || ['ti-json', '🔧', '在线工具'];
+    const iconEl = document.getElementById('tdpIcon');
+    iconEl.className = `tdp-icon-lg ${info[0]}`;
+    iconEl.textContent = info[1];
+    document.getElementById('tdpDesc').textContent = info[2];
+
+    // 设置示例输入
+    const examples = {
+        'JSON格式化': '{"name":"IM-Plus","version":"2.1","modules":["chat","schedule"]}',
+        'Base64编解码': 'Hello IM-Plus!',
+        '时间戳转换': '' + Math.floor(Date.now() / 1000),
+        '正则表达式': '^https?://[^\\s]+$',
+        '哈希计算': 'password123',
+        '二维码生成': 'https://im-plus.com',
+        '颜色选择器': '#3370FF'
+    };
+    document.getElementById('tdpInput').value = examples[toolName] || '';
+    document.getElementById('tdpOutput').textContent = '// 输出结果将显示在这里...';
+
+    overlay.classList.add('show');
+}
+
+/**
+ * 关闭工具面板
+ */
+function closeToolDetail() {
+    document.getElementById('toolDetailOverlay').classList.remove('show');
+}
+
+/** 点击遮罩关闭 */
+document.getElementById('toolDetailOverlay').addEventListener('click', function(e) {
+    if (e.target === this) closeToolDetail();
+});
+
+/**
+ * 执行工具操作（模拟）
+ */
+function runTool() {
+    const input = document.getElementById('tdpInput').value.trim();
+    const outputEl = document.getElementById('tdpOutput');
+
+    if (!input) {
+        outputEl.textContent = '// 请先输入内容';
+        return;
+    }
+
+    // 模拟处理延迟
+    outputEl.textContent = '// 处理中...';
+    setTimeout(() => {
+        try {
+            const toolName = document.getElementById('tdpTitle').textContent;
+            let result = '';
+
+            switch (toolName) {
+                case 'JSON格式化':
+                    result = JSON.stringify(JSON.parse(input), null, 2);
+                    break;
+                case 'Base64编解码':
+                    result = btoa(unescape(encodeURIComponent(input)));
+                    break;
+                case '时间戳转换':
+                    const ts = parseInt(input);
+                    result = new Date(ts * 1000).toLocaleString('zh-CN');
+                    break;
+                case '哈希计算':
+                    // 简单模拟
+                    result = `MD5: ${Array.from(input).reduce((h,c)=>((h<<5)-h+c.charCodeAt(0))|0,0).toString(16).padStart(8,'0')}...\nSHA256: [需要加密库支持]\nSM3: [需要加密库支持]`;
+                    break;
+                default:
+                    result = `[${toolName}] 处理完成:\n\n输入长度: ${input.length} 字符\n输出长度: ${Math.round(input.length * 1.3)} 字符\n处理时间: ${(Math.random() * 50 + 10).toFixed(1)}ms`;
+            }
+
+            outputEl.textContent = result;
+        } catch (e) {
+            outputEl.textContent = '// 错误: ' + e.message;
+        }
+    }, 500);
+}
+
+/**
+ * 复制输出结果
+ */
+function copyOutput() {
+    const output = document.getElementById('tdpOutput').textContent;
+    navigator.clipboard.writeText(output).then(() => {
+        alert('结果已复制到剪贴板！');
+    }).catch(() => {
+        // fallback
+        const ta = document.createElement('textarea');
+        ta.value = output; document.body.appendChild(ta);
+        ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+        alert('结果已复制！');
+    });
+}
+
+/**
+ * 清空输入和输出
+ */
+function clearTool() {
+    document.getElementById('tdpInput').value = '';
+    document.getElementById('tdpOutput').textContent = '// 已清空';
+}
+
+/** 全局搜索快捷键 */
+document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        document.getElementById('globalSearch').focus();
+    }
+});
+</script>
+
+</body>
+</html>

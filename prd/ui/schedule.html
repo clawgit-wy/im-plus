@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日程 - IM-Plus</title>
+    <link rel="stylesheet" href="common.css">
+    <style>
+        /* ===== 日程模块专用样式 ===== */
+        .schedule-layout { display: flex; height: 100%; }
+
+        /* 左侧面板：迷你日历 + 分类筛选 */
+        .schedule-sidebar {
+            width: 240px;
+            min-width: 240px;
+            background: var(--bg-white);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            padding: 20px 16px;
+        }
+
+        /* 迷你日历 */
+        .mini-cal {
+            background: var(--bg-body);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            margin-bottom: 24px;
+        }
+        .mini-cal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+        .mini-cal-month { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+        .mini-cal-nav { display: flex; gap: 4px; }
+        .mini-cal-nav button {
+            width: 26px; height: 26px;
+            display: flex; align-items: center; justify-content: center;
+            border: none; background: var(--bg-white);
+            border-radius: var(--radius-xs); cursor: pointer;
+            color: var(--text-secondary); font-size: 13px;
+            transition: all 0.15s;
+        }
+        .mini-cal-nav button:hover { color: var(--color-primary); background: var(--color-primary-bg); }
+
+        .cal-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 2px;
+            text-align: center;
+        }
+        .cal-head { font-size: 11px; font-weight: 500; color: var(--text-tertiary); padding: 6px 0; }
+        .cal-cell {
+            width: 28px; height: 28px;
+            margin: 0 auto;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px; border-radius: 50%;
+            cursor: pointer; transition: all 0.15s;
+            position: relative; color: var(--text-primary);
+        }
+        .cal-cell:hover { background: var(--bg-hover); }
+        .cal-cell.today { background: var(--color-primary); color: white; font-weight: 600; }
+        .cal-cell.other-month { color: var(--text-tertiary); }
+        .cal-cell.has-event::after {
+            content: '';
+            position: absolute; bottom: 1px;
+            width: 4px; height: 4px;
+            background: var(--color-primary); border-radius: 50%;
+        }
+        .cal-cell.today.has-event::after { background: white; }
+
+        /* 分类筛选 */
+        .filter-section { margin-bottom: 20px; }
+        .filter-title {
+            font-size: 11px; font-weight: 600; color: var(--text-tertiary);
+            text-transform: uppercase; letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+        .filter-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 8px 10px; border-radius: var(--radius-sm);
+            cursor: pointer; transition: background 0.15s; margin-bottom: 2px;
+        }
+        .filter-item:hover { background: var(--bg-hover); }
+        .filter-item.active { background: var(--color-primary-bg); }
+        .filter-dot {
+            width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+        }
+        .dot-work { background: #3370FF; }
+        .dot-personal { background: #34C759; }
+        .dot-study { background: #FF9500; }
+        .dot-meeting { background: #F5222D; }
+        .filter-label { font-size: 13px; color: var(--text-primary); flex: 1; }
+        .filter-count {
+            font-size: 11px; color: var(--text-tertiary);
+            background: var(--bg-body); padding: 2px 7px; border-radius: 10px;
+        }
+
+        /* 右侧主区域 */
+        .schedule-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* 工具栏 */
+        .schedule-toolbar {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 16px 24px; background: var(--bg-white);
+            border-bottom: 1px solid var(--border-color);
+        }
+        .toolbar-left { display: flex; align-items: center; gap: 16px; }
+        .toolbar-month { font-size: 17px; font-weight: 600; }
+        .toolbar-nav-btns { display: flex; gap: 4px; }
+        .view-tabs { display: flex; background: var(--bg-body); border-radius: var(--radius-sm); padding: 2px; }
+        .view-tab {
+            padding: 5px 14px; border: none; background: transparent;
+            color: var(--text-secondary); font-size: 13px; font-weight: 500;
+            cursor: pointer; border-radius: 4px; transition: all 0.15s;
+        }
+        .view-tab.active { background: var(--bg-white); color: var(--color-primary); box-shadow: var(--shadow-sm); }
+
+        /* 日历网格 */
+        .calendar-area { flex: 1; overflow-y: auto; padding: 16px 24px; }
+        .cal-week-header {
+            display: grid; grid-template-columns: repeat(7, 1fr);
+            gap: 2px; margin-bottom: 4px;
+        }
+        .week-day-label {
+            text-align: center; font-size: 12px; font-weight: 600;
+            color: var(--text-secondary); padding: 10px 0;
+        }
+        .week-day-label.weekend { color: var(--color-danger); }
+        .cal-days-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+        .day-card {
+            min-height: 110px; background: var(--bg-white);
+            border: 1px solid var(--border-light); border-radius: var(--radius-sm);
+            padding: 6px 8px; cursor: pointer;
+            transition: all 0.15s; position: relative;
+        }
+        .day-card:hover { border-color: var(--color-primary); box-shadow: var(--shadow-sm); }
+        .day-card.today { background: #F0F5FF; border-color: #B3D4FF; }
+        .day-card.other-month { opacity: 0.45; }
+        .day-num {
+            font-size: 13px; font-weight: 500; color: var(--text-primary);
+            width: 24px; height: 24px; display: flex; align-items: center;
+            justify-content: center; border-radius: 50%; margin-bottom: 4px;
+        }
+        .day-card.today .day-num { background: var(--color-primary); color: white; }
+
+        /* 事件卡片 */
+        .event-chip {
+            font-size: 11px; padding: 3px 6px; border-radius: 3px;
+            margin-top: 2px; cursor: pointer; white-space: nowrap;
+            overflow: hidden; text-overflow: ellipsis;
+            transition: opacity 0.15s; line-height: 1.4;
+        }
+        .event-chip:hover { opacity: 0.85; }
+        .ev-work { background: rgba(51,112,255,0.1); color: #3370FF; }
+        .ev-personal { background: rgba(52,199,89,0.1); color: #34C759; }
+        .ev-meeting { background: rgba(245,34,45,0.1); color: #F5222D; }
+        .ev-study { background: rgba(255,149,0,0.1); color: #FF9500; }
+
+        /* 右侧事件详情抽屉 */
+        .detail-drawer {
+            width: 300px; min-width: 300px;
+            background: var(--bg-white); border-left: 1px solid var(--border-color);
+            display: flex; flex-direction: column; overflow-y: auto;
+        }
+        .drawer-header {
+            padding: 20px; border-bottom: 1px solid var(--border-color);
+        }
+        .drawer-date {
+            font-size: 12px; font-weight: 600; color: var(--color-primary);
+            margin-bottom: 6px;
+        }
+        .drawer-title-text { font-size: 18px; font-weight: 700; }
+
+        .drawer-section { padding: 16px 20px; }
+        .drawer-section-title {
+            font-size: 12px; font-weight: 600; color: var(--text-tertiary);
+            text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;
+        }
+
+        .detail-card {
+            padding: 14px; background: var(--bg-body);
+            border-radius: var(--radius-md); margin-bottom: 10px;
+            border-left: 3px solid var(--color-primary);
+            cursor: pointer; transition: all 0.2s;
+        }
+        .detail-card:hover { transform: translateX(-2px); box-shadow: var(--shadow-sm); }
+        .dc-time { font-size: 11px; color: var(--text-tertiary); margin-bottom: 4px; }
+        .dc-name { font-size: 14px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px; }
+        .dc-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-secondary); }
+
+        /* 新建/编辑事件弹窗 */
+        .modal-overlay {
+            position: fixed; inset: 0; background: var(--bg-mask);
+            display: none; align-items: center; justify-content: center;
+            z-index: 1000;
+        }
+        .modal-overlay.show { display: flex; animation: fadeIn 0.2s ease; }
+        @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+        .modal-box {
+            background: var(--bg-white); border-radius: var(--radius-xl);
+            width: 480px; max-height: 80vh; overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+        }
+        .modal-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 18px 24px; border-bottom: 1px solid var(--border-color);
+        }
+        .modal-header h3 { font-size: 16px; font-weight: 600; }
+        .modal-close {
+            width: 28px; height: 28px; display: flex; align-items: center;
+            justify-content: center; border: none; background: transparent;
+            border-radius: var(--radius-sm); cursor: pointer;
+            color: var(--text-tertiary); font-size: 16px;
+        }
+        .modal-close:hover { background: var(--bg-hover); color: var(--text-primary); }
+        .modal-body { padding: 24px; }
+        .form-group { margin-bottom: 18px; }
+        .form-label {
+            display: block; font-size: 13px; font-weight: 500;
+            color: var(--text-primary); margin-bottom: 6px;
+        }
+        .form-input {
+            width: 100%; height: 36px; padding: 0 12px;
+            border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+            font-size: 13px; color: var(--text-primary);
+            transition: border-color 0.2s;
+        }
+        .form-input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-bg); outline: none; }
+        .form-textarea {
+            width: 100%; min-height: 72px; padding: 8px 12px;
+            border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+            font-size: 13px; resize: vertical; font-family: inherit;
+        }
+        .form-textarea:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-bg); outline: none; }
+
+        /* 颜色选择器 */
+        .color-picker { display: flex; gap: 8px; }
+        .color-opt {
+            width: 28px; height: 28px; border-radius: 50%;
+            cursor: pointer; border: 2px solid transparent;
+            transition: all 0.15s;
+        }
+        .color-opt:hover { transform: scale(1.15); }
+        .color-opt.selected { border-color: var(--text-primary); box-shadow: 0 0 0 2px var(--bg-white), 0 0 0 4px currentColor; }
+
+        .modal-footer {
+            display: flex; justify-content: flex-end; gap: 10px;
+            padding: 16px 24px; border-top: 1px solid var(--border-color);
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-layout">
+
+    <!-- ========== 左侧导航栏 (公共) ========== -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-logo">
+            <div class="logo-icon">IM</div><span class="logo-text">IM-Plus</span>
+        </div>
+        <div class="nav-group-title">工作台</div>
+        <nav class="nav-list">
+            <a class="nav-item" href="chat.html"><span class="nav-icon">💬</span><span class="nav-label">对话</span><span class="nav-badge">5</span></a>
+            <a class="nav-item active" href="schedule.html"><span class="nav-icon">📅</span><span class="nav-label">日程</span></a>
+            <a class="nav-item" href="robot.html"><span class="nav-icon">🤖</span><span class="nav-label">机器人</span></a>
+            <a class="nav-item" href="agent.html"><span class="nav-icon">⚡</span><span class="nav-label">Agent</span><span class="nav-badge" style="background:var(--color-warning)">3</span></a>
+        </nav>
+        <div class="nav-group-title">工具</div>
+        <nav class="nav-list">
+            <a class="nav-item" href="tools.html"><span class="nav-icon">🧰</span><span class="nav-label">IT工具箱</span></a>
+            <a class="nav-item" href="settings.html"><span class="nav-icon">⚙️</span><span class="nav-label">设置</span></a>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="sidebar-user">
+                <div class="user-avatar" style="background:linear-gradient(135deg,#667eea,#764ba2)">WY</div>
+                <div class="user-info"><div class="user-name">王元</div><div class="user-email">wy@im-plus.com</div></div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ========== 右侧主内容区 ========== -->
+    <main class="main-area">
+        <!-- 顶部搜索栏 -->
+        <header class="top-header">
+            <div class="search-bar">
+                <span class="search-icon">🔍</span>
+                <input type="text" placeholder="搜索日程、会议..." id="globalSearch">
+                <span class="search-shortcut">⌘K</span>
+            </div>
+            <div class="header-actions">
+                <button class="btn btn-primary" onclick="openEventModal()">＋ 新建日程</button>
+                <button class="header-action-btn" title="通知">🔔<span class="dot"></span></button>
+            </div>
+        </header>
+
+        <!-- 日程内容 -->
+        <div class="content-area">
+            <div class="schedule-layout">
+
+                <!-- 左侧：迷你日历 + 筛选 -->
+                <aside class="schedule-sidebar">
+                    <div class="mini-cal">
+                        <div class="mini-cal-header">
+                            <span class="mini-cal-month">2026年6月</span>
+                            <div class="mini-cal-nav">
+                                <button onclick="changeMonth(-1)">&lt;</button>
+                                <button onclick="changeMonth(1)">&gt;</button>
+                            </div>
+                        </div>
+                        <div class="cal-grid">
+                            <span class="cal-head">日</span><span class="cal-head">一</span><span class="cal-head">二</span>
+                            <span class="cal-head">三</span><span class="cal-head">四</span><span class="cal-head">五</span><span class="cal-head">六</span>
+                            <span class="cal-cell other-month">31</span>
+                            <span class="cal-cell">1</span><span class="cal-cell">2</span>
+                            <span class="cal-cell has-event" title="有日程">3</span>
+                            <span class="cal-cell">4</span>
+                            <span class="cal-cell has-event" title="有日程">5</span>
+                            <span class="cal-cell">6</span>
+                            <span class="cal-cell">7</span><span class="cal-cell">8</span>
+                            <span class="cal-cell">9</span>
+                            <span class="cal-cell today" title="今天">11</span>
+                            <span class="cal-cell">12</span>
+                            <span class="cal-cell has-event" title="有日程">13</span>
+                            <span class="cal-cell">14</span>
+                            <span class="cal-cell has-event" title="有日程">15</span>
+                            <span class="cal-cell">16</span>
+                            <span class="cal-cell">17</span><span class="cal-cell">18</span><span class="cal-cell">19</span>
+                            <span class="cal-cell has-event" title="有日程">20</span>
+                            <span class="cal-cell">21</span><span class="cal-cell">22</span><span class="cal-cell">23</span><span class="cal-cell">24</span>
+                            <span class="cal-cell">25</span><span class="cal-cell">26</span><span class="cal-cell">27</span><span class="cal-cell">28</span>
+                            <span class="cal-cell">29</span><span class="cal-cell">30</span>
+                        </div>
+                    </div>
+
+                    <div class="filter-section">
+                        <div class="filter-title">我的日程分类</div>
+                        <div class="filter-item active" onclick="selectFilter(this)">
+                            <span class="filter-dot dot-work"></span>
+                            <span class="filter-label">工作</span><span class="filter-count">8</span>
+                        </div>
+                        <div class="filter-item" onclick="selectFilter(this)">
+                            <span class="filter-dot dot-personal"></span>
+                            <span class="filter-label">生活</span><span class="filter-count">3</span>
+                        </div>
+                        <div class="filter-item" onclick="selectFilter(this)">
+                            <span class="filter-dot dot-study"></span>
+                            <span class="filter-label">学习</span><span class="filter-count">2</span>
+                        </div>
+                        <div class="filter-item" onclick="selectFilter(this)">
+                            <span class="filter-dot dot-meeting"></span>
+                            <span class="filter-label">会议</span><span class="filter-count">5</span>
+                        </div>
+                    </div>
+
+                    <div class="filter-section">
+                        <div class="filter-title">共享日历</div>
+                        <div class="filter-item" onclick="selectFilter(this)">
+                            <span class="avatar avatar-sm" style="background:linear-gradient(135deg,#34C759,#30D158)">王</span>
+                            <span class="filter-label">王芳的日历</span>
+                        </div>
+                        <div class="filter-item" onclick="selectFilter(this)">
+                            <span class="avatar avatar-sm" style="background:linear-gradient(135deg,#3370FF,#6B8CF5)">产</span>
+                            <span class="filter-label">产品组</span>
+                        </div>
+                    </div>
+                </aside>
+
+                <!-- 中间：日历主体 -->
+                <section class="schedule-main">
+                    <div class="schedule-toolbar">
+                        <div class="toolbar-left">
+                            <span class="toolbar-month">2026年6月</span>
+                            <div class="toolbar-nav-btns">
+                                <button class="btn-icon" style="width:28px;height:28px;" onclick="changeWeek(-1)">&lt;</button>
+                                <button class="btn btn-text" style="font-size:13px;" onclick="goToday()">今天</button>
+                                <button class="btn-icon" style="width:28px;height:28px;" onclick="changeWeek(1)">&gt;</button>
+                            </div>
+                        </div>
+                        <div class="view-tabs">
+                            <button class="view-tab" onclick="switchView('day')">日</button>
+                            <button class="view-tab" onclick="switchView('week')">周</button>
+                            <button class="view-tab active" onclick="switchView('month')">月</button>
+                            <button class="view-tab" onclick="switchView('agenda')">列表</button>
+                        </div>
+                    </div>
+
+                    <div class="calendar-area">
+                        <div class="cal-week-header">
+                            <span class="week-day-label">周一 (8)</span>
+                            <span class="week-day-label">周二 (9)</span>
+                            <span class="week-day-label">周三 (10)</span>
+                            <span class="week-day-label weekend">周四 (11)</span>
+                            <span class="week-day-label">周五 (12)</span>
+                            <span class="week-day-label weekend">周六 (13)</span>
+                            <span class="week-day-label weekend">周日 (14)</span>
+                        </div>
+                        <div class="cal-days-row">
+                            <div class="day-card" ondblclick="openEventModal()">
+                                <div class="day-num">8</div>
+                                <div class="event-chip ev-work">产品评审会 09:00</div>
+                                <div class="event-chip ev-personal">健身 18:30</div>
+                            </div>
+                            <div class="day-card" ondblclick="openEventModal()"><div class="day-num">9</div></div>
+                            <div class="day-card today" ondblclick="openEventModal()">
+                                <div class="day-num">11</div>
+                                <div class="event-chip ev-meeting">团队周例会 14:00</div>
+                                <div class="event-chip ev-work">代码Review 15:30</div>
+                            </div>
+                            <div class="day-card" ondblclick="openEventModal()">
+                                <div class="day-num">12</div>
+                                <div class="event-chip ev-study">技术分享会 16:00</div>
+                            </div>
+                            <div class="day-card" ondblclick="openEventModal()">
+                                <div class="day-num">13</div>
+                                <div class="event-chip ev-meeting">客户对接 10:00</div>
+                            </div>
+                            <div class="day-card" ondblclick="openEventModal()"><div class="day-num">14</div></div>
+                            <div class="day-card other-month" ondblclick="openEventModal()"><div class="day-num">15</div><div class="event-chip ev-work">Sprint回顾</div></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 右侧：事件详情 -->
+                <aside class="detail-drawer">
+                    <div class="drawer-header">
+                        <div class="drawer-date">6月11日 周四</div>
+                        <div class="drawer-title-text">今日日程</div>
+                    </div>
+
+                    <div class="drawer-section">
+                        <div class="drawer-section-title">上午</div>
+                        <div class="detail-card" style="border-left-color:#3370FF;">
+                            <div class="dc-time">09:00 - 10:30</div>
+                            <div class="dc-name">产品需求评审会议</div>
+                            <div class="dc-meta">
+                                <div class="avatar-group">
+                                    <div class="avatar avatar-sm" style="background:#3370FF">张</div>
+                                    <div class="avatar avatar-sm" style="background:#34C759">王</div>
+                                    <div class="avatar avatar-sm" style="background:#FF9500">陈</div>
+                                </div>
+                                <span>3人参与 · A301会议室</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="drawer-section">
+                        <div class="drawer-section-title">下午</div>
+                        <div class="detail-card" style="border-left-color:#F5222D;">
+                            <div class="dc-time">14:00 - 15:00</div>
+                            <div class="dc-name">团队周例会</div>
+                            <div class="dc-meta">
+                                <div class="avatar-group">
+                                    <div class="avatar avatar-sm" style="background:#3370FF">张</div>
+                                    <div class="avatar avatar-sm" style="background:#AF52DE">李</div>
+                                    <div class="avatar avatar-sm" style="background:#FF2D55">赵</div>
+                                    <div class="avatar avatar-sm" style="background:#3370FF">W</div>
+                                </div>
+                                <span>全员 · 线上会议</span>
+                            </div>
+                        </div>
+                        <div class="detail-card" style="border-left-color:#3370FF;">
+                            <div class="dc-time">15:30 - 17:00</div>
+                            <div class="dc-name">IM模块代码 Review</div>
+                            <div class="dc-meta">
+                                <div class="avatar-group">
+                                    <div class="avatar avatar-sm" style="background:#FF9500">陈</div>
+                                    <div class="avatar avatar-sm" style="background:#3370FF">W</div>
+                                </div>
+                                <span>2人参与</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="drawer-section">
+                        <div class="drawer-section-title">晚间</div>
+                        <div class="detail-card" style="border-left-color:#34C759;">
+                            <div class="dc-time">19:00 - 20:00</div>
+                            <div class="dc-name">个人健身 · 跑步5公里</div>
+                            <div class="dc-meta"><span>个人安排</span></div>
+                        </div>
+                    </div>
+                </aside>
+
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- 新建事件弹窗 -->
+<div class="modal-overlay" id="eventModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3>新建日程</h3>
+            <button class="modal-close" onclick="closeEventModal()">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label class="form-label">标题 *</label>
+                <input class="form-input" type="text" placeholder="输入日程标题" id="evtTitle">
+            </div>
+            <div class="form-group">
+                <label class="form-label">时间</label>
+                <div style="display:flex;gap:10px;">
+                    <input class="form-input" type="date" id="evtDate" value="2026-06-11">
+                    <input class="form-input" type="time" id="evtStart" value="09:00" style="width:100px;">
+                    <span style="align-self:center;color:var(--text-tertiary);">至</span>
+                    <input class="form-input" type="time" id="evtEnd" value="10:00" style="width:100px;">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">分类颜色</label>
+                <div class="color-picker">
+                    <div class="color-opt selected" style="background:#3370FF;" onclick="selectColor(this)" data-color="work"></div>
+                    <div class="color-opt" style="background:#34C759;" onclick="selectColor(this)" data-color="personal"></div>
+                    <div class="color-opt" style="background:#FF9500;" onclick="selectColor(this)" data-color="study"></div>
+                    <div class="color-opt" style="background:#F5222D;" onclick="selectColor(this)" data-color="meeting"></div>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">描述</label>
+                <textarea class="form-textarea" placeholder="添加备注或描述..." id="evtDesc"></textarea>
+            </div>
+            <div class="form-group">
+                <label class="form-label">参与者</label>
+                <input class="form-input" type="text" placeholder="添加参与者..." id="evtAttendees">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-default" onclick="closeEventModal()">取消</button>
+            <button class="btn btn-primary" onclick="saveEvent()">保存</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * 选择分类筛选
+ */
+function selectFilter(el) {
+    el.closest('.filter-section').querySelectorAll('.filter-item').forEach(i => i.classList.remove('active'));
+    el.classList.add('active');
+}
+
+/**
+ * 切换视图模式
+ */
+function switchView(view) {
+    document.querySelectorAll('.view-tab').forEach(t => t.classList.remove('active'));
+    event.target.classList.add('active');
+}
+
+/**
+ * 打开新建事件弹窗
+ */
+function openEventModal() {
+    document.getElementById('eventModal').classList.add('show');
+}
+
+/**
+ * 关闭事件弹窗
+ */
+function closeEventModal() {
+    document.getElementById('eventModal').classList.remove('show');
+}
+
+/** 点击遮罩关闭弹窗 */
+document.getElementById('eventModal').addEventListener('click', function(e) {
+    if (e.target === this) closeEventModal();
+});
+
+/**
+ * 选择事件颜色
+ */
+function selectColor(el) {
+    document.querySelectorAll('.color-opt').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+}
+
+/**
+ * 保存事件（模拟）
+ */
+function saveEvent() {
+    const title = document.getElementById('evtTitle').value.trim();
+    if (!title) {
+        alert('请输入日程标题'); return;
+    }
+    alert(`日程「${title}」已创建！`);
+    closeEventModal();
+}
+
+/** 导航操作 */
+function changeMonth(dir) { alert('切换月份: ' + (dir > 0 ? '下月' : '上月')); }
+function changeWeek(dir) { alert('切换周: ' + (dir > 0 ? '下周' : '上周')); }
+function goToday() { alert('回到今天'); }
+
+/** 全局搜索快捷键 */
+document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        document.getElementById('globalSearch').focus();
+    }
+});
+</script>
+
+</body>
+</html>

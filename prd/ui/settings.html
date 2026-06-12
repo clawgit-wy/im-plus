@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设置 - IM-Plus</title>
+    <link rel="stylesheet" href="common.css">
+    <style>
+        /* ===== 设置模块专用样式 ===== */
+        .settings-layout { display: flex; height: 100%; }
+
+        /* 左侧设置导航 */
+        .setting-nav {
+            width: 220px; min-width: 220px;
+            background: var(--bg-white); border-right: 1px solid var(--border-color);
+            padding: 20px 0; overflow-y: auto; flex-shrink: 0;
+        }
+        .sn-title {
+            font-size: 16px; font-weight: 700; padding: 0 20px 14px;
+            border-bottom: 1px solid var(--border-color); margin-bottom: 6px;
+        }
+        .sn-group { padding: 4px 10px; }
+        .sn-label {
+            font-size: 11px; font-weight: 600; color: var(--text-tertiary);
+            text-transform: uppercase; letter-spacing: 0.5px;
+            padding: 10px 10px 6px;
+        }
+        .sn-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 9px 12px; border-radius: var(--radius-sm);
+            font-size: 13px; color: var(--text-regular); cursor: pointer;
+            transition: all 0.15s;
+        }
+        .sn-item:hover { background: var(--bg-hover); }
+        .sn-item.active { background: var(--color-primary-bg); color: var(--color-primary); font-weight: 500; }
+
+        /* 右侧设置内容区 */
+        .setting-main { flex: 1; min-width: 0; overflow-y: auto; }
+
+        .sm-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 24px 32px 20px;
+        }
+        .sm-header h2 { font-size: 18px; font-weight: 700; }
+        .sm-breadcrumb { font-size: 13px; color: var(--text-tertiary); }
+
+        .setting-section { padding: 0 32px 28px; max-width: 720px; }
+        .ss-title {
+            font-size: 14px; font-weight: 600; color: var(--text-primary);
+            margin-bottom: 16px; padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-light);
+        }
+
+        /* 设置项行 */
+        .set-row {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 14px 0; border-bottom: 1px solid var(--border-light);
+        }
+        .set-row:last-child { border-bottom: none; }
+        .set-info { flex: 1; }
+        .set-name { font-size: 14px; color: var(--text-primary); font-weight: 500; }
+        .set-desc { font-size: 12px; color: var(--text-tertiary); margin-top: 3px; }
+
+        /* 开关组件 */
+        .switch-wrap { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
+        .switch-input { opacity: 0; width: 0; height: 0; position: absolute; }
+        .switch-slider {
+            position: absolute; inset: 0; cursor: pointer;
+            background: #C9CDD4; border-radius: 12px; transition: all 0.3s;
+        }
+        .switch-slider::before {
+            content: ''; position: absolute; left: 2px; top: 50%;
+            transform: translateY(-50%); width: 18px; height: 18px;
+            background: white; border-radius: 50%;
+            transition: all 0.3s; box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+        }
+        .switch-input:checked + .switch-slider { background: var(--color-primary); }
+        .switch-input:checked + .switch-slider::before { transform: translateY(-50%) translateX(20px); }
+
+        /* 输入框样式 */
+        .set-input {
+            width: 240px; height: 34px; padding: 0 12px;
+            border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+            font-size: 13px; transition: all 0.2s;
+        }
+        .set-input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-bg); outline: none; }
+
+        /* 选择框 */
+        .set-select {
+            width: 200px; height: 34px; padding: 0 10px;
+            border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+            font-size: 13px; background: var(--bg-white); cursor: pointer;
+        }
+
+        /* 颜色选择器组 */
+        .theme-options { display: flex; gap: 10px; }
+        .theme-opt {
+            width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+            border: 3px solid transparent; transition: all 0.2s; position: relative;
+        }
+        .theme-opt:hover { transform: scale(1.1); }
+        .theme-opt.active { border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--color-primary-bg); }
+        .to-light { background: linear-gradient(135deg, #FFFFFF, #F7F8FA); border: 1px solid var(--border-color) !important; }
+        .to-dark { background: linear-gradient(135deg, #1D2129, #333842); }
+        .to-auto { background: conic-gradient(from 180deg, #FFFFFF, #F7F8FA, #1D2129, #333842, #FFFFFF); }
+
+        /* 头像上传区域 */
+        .avatar-upload-area {
+            display: flex; align-items: center; gap: 16px;
+        }
+        .avatar-preview-lg {
+            width: 64px; height: 64px; border-radius: 50%;
+            background: linear-gradient(135deg,#667eea,#764ba2);
+            display: flex; align-items: center; justify-content: center;
+            color: white; font-size: 22px; font-weight: 600;
+            position: relative; cursor: pointer;
+        }
+        .avatar-badge {
+            position: absolute; bottom: 0; right: 0;
+            width: 20px; height: 20px; background: var(--color-primary);
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-size: 9px; color: white; border: 2px solid white;
+        }
+
+        /* 危险区域 */
+        .danger-zone {
+            border: 1px solid rgba(245,34,45,0.25); border-radius: var(--radius-md);
+            padding: 20px; margin-top: 24px; background: rgba(245,34,45,0.03);
+        }
+        .dz-title { font-size: 14px; font-weight: 600; color: var(--color-danger); margin-bottom: 8px; }
+        .dz-desc { font-size: 12px; color: var(--text-secondary); margin-bottom: 14px; line-height: 1.5; }
+
+        /* 按钮变体 */
+        .btn-danger {
+            padding: 7px 18px; background: var(--color-danger); color: white;
+            border: none; border-radius: var(--radius-sm); font-size: 13px;
+            font-weight: 500; cursor: pointer; transition: all 0.15s;
+        }
+        .btn-danger:hover { opacity: 0.85; }
+
+        /* 保存提示条 */
+        .save-bar {
+            position: fixed; bottom: 0; left: var(--sidebar-width); right: 0;
+            height: 52px; background: white; border-top: 1px solid var(--border-color);
+            display: flex; align-items: center; justify-content: flex-end; gap: 12px;
+            padding: 0 32px; z-index: 100;
+            box-shadow: 0 -2px 8px rgba(0,0,0,0.06);
+        }
+        .save-hint { font-size: 12px; color: var(--text-tertiary); margin-right: auto; }
+    </style>
+</head>
+<body>
+
+<div class="app-layout">
+
+    <!-- ========== 左侧导航栏 (公共) ========== -->
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <div class="logo-icon">IM</div><span class="logo-text">IM-Plus</span>
+        </div>
+        <div class="nav-group-title">工作台</div>
+        <nav class="nav-list">
+            <a class="nav-item" href="chat.html"><span class="nav-icon">💬</span><span class="nav-label">对话</span><span class="nav-badge">5</span></a>
+            <a class="nav-item" href="schedule.html"><span class="nav-icon">📅</span><span class="nav-label">日程</span></a>
+            <a class="nav-item" href="robot.html"><span class="nav-icon">🤖</span><span class="nav-label">机器人</span></a>
+            <a class="nav-item" href="agent.html"><span class="nav-icon">⚡</span><span class="nav-label">Agent</span><span class="nav-badge" style="background:var(--color-warning)">3</span></a>
+        </nav>
+        <div class="nav-group-title">工具</div>
+        <nav class="nav-list">
+            <a class="nav-item" href="tools.html"><span class="nav-icon">🧰</span><span class="nav-label">IT工具箱</span></a>
+            <a class="nav-item active" href="settings.html"><span class="nav-icon">⚙️</span><span class="nav-label">设置</span></a>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="sidebar-user">
+                <div class="user-avatar" style="background:linear-gradient(135deg,#667eea,#764ba2)">WY</div>
+                <div class="user-info"><div class="user-name">王元</div><div class="user-email">wy@im-plus.com</div></div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ========== 右侧主内容区 ========== -->
+    <main class="main-area">
+        <header class="top-header">
+            <div class="search-bar">
+                <span class="search-icon">🔍</span>
+                <input type="text" placeholder="搜索设置项..." id="globalSearch">
+                <span class="search-shortcut">⌘K</span>
+            </div>
+            <div class="header-actions">
+                <button class="header-action-btn" title="帮助文档">❓</button>
+            </div>
+        </header>
+
+        <div class="content-area">
+            <div class="settings-layout">
+
+                <!-- 左侧：设置导航 -->
+                <aside class="setting-nav">
+                    <div class="sn-title">应用设置</div>
+                    <div class="sn-group">
+                        <div class="sn-label">基础</div>
+                        <div class="sn-item active" onclick="switchSetting(this,'account')">
+                            👤 账号与安全
+                        </div>
+                        <div class="sn-item" onclick="switchSetting(this,'appearance')">
+                            🎨 外观与主题
+                        </div>
+                        <div class="sn-item" onclick="switchSetting(this,'notification')">
+                            🔔 消息通知
+                        </div>
+                        <div class="sn-item" onclick="switchSetting(this,'shortcut')">
+                            ⌨️ 快捷键
+                        </div>
+                    </div>
+                    <div class="sn-group">
+                        <div class="sn-label">高级</div>
+                        <div class="sn-item" onclick="switchSetting(this,'network')">
+                            🌐 网络与代理
+                        </div>
+                        <div class="sn-item" onclick="switchSetting(this,'storage')">
+                            💾 数据存储
+                        </div>
+                        <div class="sn-item" onclick="switchSetting(this,'agent')">
+                            ⚡ Agent 配置
+                        </div>
+                    </div>
+                    <div class="sn-group">
+                        <div class="sn-label">其他</div>
+                        <div class="sn-item" onclick="switchSetting(this,'about')">
+                            ℹ️ 关于 IM-Plus
+                        </div>
+                    </div>
+                </aside>
+
+                <!-- 右侧：设置内容 -->
+                <section class="setting-main">
+
+                    <!-- 账号与安全 -->
+                    <div id="panel-account" class="setting-panel">
+                        <div class="sm-header">
+                            <h2>账号与安全</h2>
+                            <span class="sm-breadcrumb">设置 / 账号与安全</span>
+                        </div>
+
+                        <div class="setting-section">
+                            <div class="ss-title">个人资料</div>
+
+                            <div class="set-row">
+                                <div class="set-info avatar-upload-area">
+                                    <div class="avatar-preview-lg" onclick="changeAvatar()">
+                                        WY<span class="avatar-badge">📷</span>
+                                    </div>
+                                    <div>
+                                        <div class="set-name">头像</div>
+                                        <div class="set-desc">点击更换头像，支持 JPG / PNG，最大 2MB</div>
+                                    </div>
+                                </div>
+                                <button class="btn btn-default" style="font-size:12px;" onclick="changeAvatar()">更换头像</button>
+                            </div>
+
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">用户名</div>
+                                    <div class="set-desc">显示名称，用于标识你的身份</div>
+                                </div>
+                                <input class="set-input" type="text" value="王元" placeholder="输入用户名">
+                            </div>
+
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">邮箱地址</div>
+                                    <div class="set-desc">用于接收通知和找回密码</div>
+                                </div>
+                                <input class="set-input" type="email" value="wy@im-plus.com" placeholder="输入邮箱">
+                            </div>
+
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">手机号码</div>
+                                    <div class="set-desc">用于两步验证和紧急联系</div>
+                                </div>
+                                <input class="set-input" type="tel" value="138****8888" placeholder="输入手机号">
+                            </div>
+                        </div>
+
+                        <div class="setting-section">
+                            <div class="ss-title">安全设置</div>
+
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">修改密码</div>
+                                    <div class="set-desc">定期更新密码以保障账号安全</div>
+                                </div>
+                                <button class="btn btn-default" style="font-size:12px;" onclick="alert('打开修改密码面板')">修改</button>
+                            </div>
+
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">两步验证 (2FA)</div>
+                                    <div class="set-desc">启用后登录需要额外验证码</div>
+                                </div>
+                                <label class="switch-wrap">
+                                    <input type="checkbox" class="switch-input" checked>
+                                    <span class="switch-slider"></span>
+                                </label>
+                            </div>
+
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">登录设备管理</div>
+                                    <div class="set-desc">当前已登录 3 台设备</div>
+                                </div>
+                                <button class="btn btn-default" style="font-size:12px;" onclick="alert('查看已登录设备')">管理设备</button>
+                            </div>
+                        </div>
+
+                        <div class="danger-zone">
+                            <div class="dz-title">危险操作</div>
+                            <div class="dz-desc">注销账号将删除所有本地数据且无法恢复，请谨慎操作。</div>
+                            <button class="btn-danger" onclick="confirmLogout()">注销账号</button>
+                        </div>
+                    </div>
+
+                    <!-- 外观与主题（默认隐藏） -->
+                    <div id="panel-appearance" class="setting-panel" style="display:none;">
+                        <div class="sm-header">
+                            <h2>外观与主题</h2>
+                            <span class="sm-breadcrumb">设置 / 外观与主题</span>
+                        </div>
+
+                        <div class="setting-section">
+                            <div class="ss-title">主题模式</div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">界面主题</div>
+                                    <div class="set-desc">选择适合的视觉风格</div>
+                                </div>
+                                <div class="theme-options">
+                                    <div class="theme-opt to-light active" title="浅色模式" onclick="selectTheme(this)"></div>
+                                    <div class="theme-opt to-dark" title="深色模式" onclick="selectTheme(this)"></div>
+                                    <div class="theme-opt to-auto" title="跟随系统" onclick="selectTheme(this)"></div>
+                                </div>
+                            </div>
+
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">主色调</div>
+                                    <div class="set-desc">自定义品牌主色</div>
+                                </div>
+                                <div style="display:flex;gap:8px;align-items:center;">
+                                    <div style="width:28px;height:28px;border-radius:var(--radius-sm);background:#3370FF;cursor:pointer;border:2px solid var(--color-primary);" title="默认蓝"></div>
+                                    <div style="width:28px;height:28px;border-radius:var(--radius-sm);background:#059669;cursor:pointer;" title="翠绿"></div>
+                                    <div style="width:28px;height:28px;border-radius:var(--radius-sm);background:#7C3AED;cursor:pointer;" title="紫罗兰"></div>
+                                    <div style="width:28px;height:28px;border-radius:var(--radius-sm);background:#F59E0B;cursor:pointer;" title="琥珀"></div>
+                                    <input type="color" value="#3370FF" style="width:28px;height:28px;border:none;padding:0;cursor:pointer;">
+                                </div>
+                            </div>
+
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">字体大小</div>
+                                    <div class="set-desc">调整全局文字大小</div>
+                                </div>
+                                <select class="set-select">
+                                    <option>小 (12px)</option>
+                                    <option selected>标准 (14px)</option>
+                                    <option>中 (15px)</option>
+                                    <option>大 (16px)</option>
+                                    <option>特大 (18px)</option>
+                                </select>
+                            </div>
+
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">窗口透明度</div>
+                                    <div class="set-desc">仅桌面端生效</div>
+                                </div>
+                                <input type="range" min="60" max="100" value="100"
+                                    style="width:140px;">
+                            </div>
+
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">紧凑模式</div>
+                                    <div class="set-desc">减少间距以显示更多内容</div>
+                                </div>
+                                <label class="switch-wrap">
+                                    <input type="checkbox" class="switch-input">
+                                    <span class="switch-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 消息通知（默认隐藏） -->
+                    <div id="panel-notification" class="setting-panel" style="display:none;">
+                        <div class="sm-header">
+                            <h2>消息通知</h2>
+                            <span class="sm-breadcrumb">设置 / 消息通知</span>
+                        </div>
+
+                        <div class="setting-section">
+                            <div class="ss-title">桌面通知</div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">启用桌面通知</div>
+                                    <div class="set-desc">收到新消息时弹出系统通知</div>
+                                </div>
+                                <label class="switch-wrap">
+                                    <input type="checkbox" class="switch-input" checked>
+                                    <span class="switch-slider"></span>
+                                </label>
+                            </div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">消息声音提醒</div>
+                                    <div class="set-desc">播放提示音</div>
+                                </div>
+                                <label class="switch-wrap">
+                                    <input type="checkbox" class="switch-input" checked>
+                                    <span class="switch-slider"></span>
+                                </label>
+                            </div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">免打扰时段</div>
+                                    <div class="set-desc">在此期间不推送任何通知</div>
+                                </div>
+                                <div style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text-regular);">
+                                    <input type="time" value="23:00" style="height:30px;width:90px;border:1px solid var(--border-color);border-radius:var(--radius-xs);padding:0 8px;"> 至
+                                    <input type="time" value="08:00" style="height:30px;width:90px;border:1px solid var(--border-color);border-radius:var(--radius-xs);padding:0 8px;">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="setting-section">
+                            <div class="ss-title">消息预览</div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">锁屏时显示消息内容</div>
+                                    <div class="set-desc">在系统锁屏界面上显示消息摘要</div>
+                                </div>
+                                <label class="switch-wrap">
+                                    <input type="checkbox" class="switch-input">
+                                    <span class="switch-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 快捷键（默认隐藏） -->
+                    <div id="panel-shortcut" class="setting-panel" style="display:none;">
+                        <div class="sm-header">
+                            <h2>快捷键</h2>
+                            <span class="sm-breadcrumb">设置 / 快捷键</span>
+                        </div>
+                        <div class="setting-section">
+                            <div class="ss-title">通用快捷键</div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">全局搜索</div>
+                                </div>
+                                <kbd style="background:var(--bg-body);border:1px solid var(--border-color);padding:4px 10px;border-radius:var(--radius-xs);font-family:inherit;font-size:12px;">⌘ K</kbd>
+                            </div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">新建对话</div>
+                                </div>
+                                <kbd style="background:var(--bg-body);border:1px solid var(--border-color);padding:4px 10px;border-radius:var(--radius-xs);font-family:inherit;font-size:12px;">⌘ N</kbd>
+                            </div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">发送消息</div>
+                                </div>
+                                <kbd style="background:var(--bg-body);border:1px solid var(--border-color);padding:4px 10px;border-radius:var(--radius-xs);font-family:inherit;font-size:12px;">Enter</kbd>
+                            </div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">换行</div>
+                                </div>
+                                <kbd style="background:var(--bg-body);border:1px solid var(--border-color);padding:4px 10px;border-radius:var(--radius-xs);font-family:inherit;font-size:12px;">Shift + Enter</kbd>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 网络与代理（默认隐藏） -->
+                    <div id="panel-network" class="setting-panel" style="display:none;">
+                        <div class="sm-header">
+                            <h2>网络与代理</h2>
+                            <span class="sm-breadcrumb">设置 / 网络与代理</span>
+                        </div>
+                        <div class="setting-section">
+                            <div class="ss-title">连接配置</div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">服务器地址</div>
+                                    <div class="set-desc">IM 服务端连接地址</div>
+                                </div>
+                                <input class="set-input" type="text" value="wss://im-plus.com/ws" style="width:280px;">
+                            </div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">使用代理</div>
+                                    <div class="set-desc">通过 HTTP/SOCKS5 代理访问服务</div>
+                                </div>
+                                <label class="switch-wrap">
+                                    <input type="checkbox" class="switch-input">
+                                    <span class="switch-slider"></span>
+                                </label>
+                            </div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">自动重连</div>
+                                    <div class="set-desc">断线后自动尝试重新连接</div>
+                                </div>
+                                <label class="switch-wrap">
+                                    <input type="checkbox" class="switch-input" checked>
+                                    <span class="switch-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 数据存储（默认隐藏） -->
+                    <div id="panel-storage" class="setting-panel" style="display:none;">
+                        <div class="sm-header">
+                            <h2>数据存储</h2>
+                            <span class="sm-breadcrumb">设置 / 数据存储</span>
+                        </div>
+                        <div class="setting-section">
+                            <div class="ss-title">存储信息</div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">数据存储路径</div>
+                                    <div class="set-desc">C:\Users\wangyuan\AppData\Roaming\IM-Plus\data</div>
+                                </div>
+                                <button class="btn btn-default" style="font-size:12px;" onclick="alert('打开文件夹')">打开文件夹</button>
+                            </div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">缓存占用空间</div>
+                                    <div class="set-desc">图片、文件等缓存数据共 256 MB</div>
+                                </div>
+                                <button class="btn btn-default" style="font-size:12px;" onclick="alert('清除完成！')">清除缓存</button>
+                            </div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">自动清理过期数据</div>
+                                    <div class="set-desc">超过 90 天未使用的文件将被自动清理</div>
+                                </div>
+                                <label class="switch-wrap">
+                                    <input type="checkbox" class="switch-input" checked>
+                                    <span class="switch-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Agent 配置（默认隐藏） -->
+                    <div id="panel-agent" class="setting-panel" style="display:none;">
+                        <div class="sm-header">
+                            <h2>Agent 配置</h2>
+                            <span class="sm-breadcrumb">设置 / Agent 配置</span>
+                        </div>
+                        <div class="setting-section">
+                            <div class="ss-title">Dify 配置</div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">API Endpoint</div>
+                                    <div class="set-desc">Dify 服务端 API 地址</div>
+                                </div>
+                                <input class="set-input" type="text" value="https://api.dify.ai/v1" style="width:280px;">
+                            </div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">API Key</div>
+                                    <div class="set-desc">用于身份认证的密钥</div>
+                                </div>
+                                <input class="set-input" type="password" value="app-**************" style="width:220px;">
+                            </div>
+                        </div>
+                        <div class="setting-section">
+                            <div class="ss-title">Claude Code 配置</div>
+                            <div class="set-row">
+                                <div class="set-info">
+                                    <div class="set-name">Anthropic API Key</div>
+                                    <div class="set-desc">Claude 系列模型调用凭证</div>
+                                </div>
+                                <input class="set-input" type="password" value="sk-ant-************" style="width:260px;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 关于（默认隐藏） -->
+                    <div id="panel-about" class="setting-panel" style="display:none;">
+                        <div class="sm-header">
+                            <h2>关于 IM-Plus</h2>
+                            <span class="sm-breadcrumb">设置 / 关于</span>
+                        </div>
+                        <div class="setting-section">
+                            <div style="text-align:center;padding:40px 0;">
+                                <div style="width:80px;height:80px;background:linear-gradient(135deg,#3370FF,#6B8CF5);border-radius:20px;display:inline-flex;align-items:center;justify-content:center;color:white;font-size:28px;font-weight:700;margin-bottom:16px;">IM</div>
+                                <h3 style="font-size:22px;margin-bottom:4px;">IM-Plus</h3>
+                                <p style="color:var(--text-secondary);font-size:14px;margin-bottom:20px;">版本 2.1.0 (Build 20260611)</p>
+                                <div style="background:var(--bg-body);border-radius:var(--radius-md);padding:20px;text-align:left;display:inline-block;min-width:320px;">
+                                    <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px;"><span style="color:var(--text-secondary)">技术栈</span><span>Tauri 2 + Vue 3 + TypeScript</span></div>
+                                    <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px;border-top:1px solid var(--border-color);"><span style="color:var(--text-secondary)">运行环境</span><span>Windows 11 x64</span></div>
+                                    <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px;border-top:1px solid var(--border-color);"><span style="color:var(--text-secondary)">许可证</span><span>MIT License</span></div>
+                                </div>
+                                <div style="margin-top:24px;display:flex;gap:10px;justify-content:center;">
+                                    <button class="btn btn-default" style="font-size:12px;">检查更新</button>
+                                    <button class="btn btn-default" style="font-size:12px;">GitHub</button>
+                                    <button class="btn btn-default" style="font-size:12px;">反馈问题</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </section>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- 底部保存栏 -->
+<div class="save-bar" id="saveBar">
+    <span class="save-hint">设置更改后将自动保存到本地</span>
+    <button class="btn btn-default" style="font-size:12px;" onclick="resetSettings()">恢复默认</button>
+    <button class="btn btn-primary" style="font-size:12px;" onclick="saveSettings()">保存更改</button>
+</div>
+
+<script>
+/**
+ * 切换设置面板
+ */
+function switchSetting(el, panelId) {
+    // 更新导航激活状态
+    document.querySelectorAll('.sn-item').forEach(item => item.classList.remove('active'));
+    el.classList.add('active');
+
+    // 切换面板
+    document.querySelectorAll('.setting-panel').forEach(p => p.style.display = 'none');
+    const target = document.getElementById('panel-' + panelId);
+    if (target) target.style.display = '';
+}
+
+/**
+ * 选择主题
+ */
+function selectTheme(el) {
+    document.querySelectorAll('.theme-opt').forEach(o => o.classList.remove('active'));
+    el.classList.add('active');
+}
+
+/**
+ * 更换头像
+ */
+function changeAvatar() {
+    alert('打开文件选择器...\n支持格式: JPG, PNG\n最大尺寸: 2MB');
+}
+
+/**
+ * 注销账号确认
+ */
+function confirmLogout() {
+    if (confirm('确定要注销账号吗？此操作不可撤销！\n所有本地数据将被永久删除。')) {
+        alert('注销请求已提交');
+    }
+}
+
+/**
+ * 保存设置
+ */
+function saveSettings() {
+    alert('设置已保存！');
+}
+
+/**
+ * 恢复默认设置
+ */
+function resetSettings() {
+    if (confirm('确定要恢复所有设置为默认值吗？')) {
+        alert('已恢复为默认设置');
+        location.reload();
+    }
+}
+
+/** 全局搜索快捷键 */
+document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        document.getElementById('globalSearch').focus();
+    }
+});
+</script>
+
+</body>
+</html>

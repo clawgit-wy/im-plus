@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent - IM-Plus</title>
+    <link rel="stylesheet" href="common.css">
+    <style>
+        /* ===== Agent 工作台专用样式 ===== */
+        .agent-page { padding: 24px 28px; }
+
+        /* 页面头部 + 统计 */
+        .agent-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 24px;
+        }
+        .agent-header h1 { font-size: 20px; font-weight: 700; }
+        .stats-row { display: flex; gap: 14px; }
+        .stat-box {
+            padding: 14px 20px; background: var(--bg-white);
+            border: 1px solid var(--border-color); border-radius: var(--radius-lg);
+            text-align: center; min-width: 100px;
+        }
+        .stat-num { font-size: 24px; font-weight: 700; color: var(--color-primary); line-height: 1.2; }
+        .stat-label { font-size: 12px; color: var(--text-tertiary); margin-top: 4px; }
+
+        /* Agent 卡片网格 */
+        .agent-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 18px; margin-bottom: 24px;
+        }
+
+        /** Agent 卡片 */
+        .agent-card {
+            background: var(--bg-white); border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg); padding: 22px;
+            cursor: pointer; transition: all 0.25s;
+            position: relative; overflow: hidden;
+        }
+        .agent-card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0;
+            height: 3px; opacity: 0; transition: opacity 0.25s;
+        }
+        .agent-card:hover {
+            box-shadow: var(--shadow-lg); border-color: transparent;
+            transform: translateY(-3px);
+        }
+        .agent-card:hover::before { opacity: 1; }
+        .agent-card.claude::before { background: linear-gradient(90deg, #D97706, #F59E0B); }
+        .agent-card.openclaw::before { background: linear-gradient(90deg, #059669, #10B981); }
+        .agent-card.hermes::before { background: linear-gradient(90deg, #7C3AED, #A78BFA); }
+
+        .ac-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+        .ac-info { display: flex; align-items: center; gap: 14px; }
+        .ac-icon {
+            width: 50px; height: 50px; border-radius: var(--radius-md);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 24px; color: white;
+        }
+        .ac-icon.claude-bg { background: linear-gradient(135deg, #D97706, #F59E0B); }
+        .ac-icon.oc-bg { background: linear-gradient(135deg, #059669, #10B981); }
+        .ac-icon.hm-bg { background: linear-gradient(135deg, #7C3AED, #A78BFA); }
+        .ac-name-row { display: flex; align-items: center; gap: 8px; }
+        .ac-name { font-size: 15px; font-weight: 600; }
+        .platform-tag {
+            font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 4px;
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        .pt-claude { background: rgba(217,119,6,0.1); color: #D97706; }
+        .pt-oc { background: rgba(5,150,105,0.1); color: #059669; }
+        .pt-hm { background: rgba(124,58,237,0.1); color: #7C3AED; }
+
+        .status-badge {
+            display: flex; align-items: center; gap: 6px;
+            font-size: 12px; font-weight: 500;
+        }
+        .sb-dot {
+            width: 8px; height: 8px; border-radius: 50%;
+        }
+        .sb-online { background: var(--color-success); box-shadow: 0 0 6px rgba(52,199,89,0.4); }
+        .sb-busy { background: var(--color-warning); box-shadow: 0 0 6px rgba(255,149,0,0.4); }
+        .sb-offline { background: var(--text-tertiary); }
+
+        .ac-desc { font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 16px; }
+        .ac-footer {
+            display: flex; justify-content: space-between; align-items: center;
+            padding-top: 14px; border-top: 1px solid var(--border-light);
+        }
+        .ac-tasks { font-size: 12px; color: var(--text-tertiary); }
+        .ac-btn {
+            padding: 6px 16px; background: var(--color-primary); color: white;
+            border: none; border-radius: var(--radius-sm); font-size: 12px;
+            font-weight: 500; cursor: pointer; transition: all 0.15s;
+        }
+        .ac-btn:hover { background: var(--color-primary-hover); }
+
+        /* 任务队列面板 */
+        .task-panel {
+            background: var(--bg-white); border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 20px;
+        }
+        .tp-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 16px 20px; border-bottom: 1px solid var(--border-color);
+        }
+        .tp-title { font-size: 15px; font-weight: 600; }
+        .tp-sub { font-size: 12px; color: var(--text-tertiary); }
+
+        .task-item {
+            display: flex; align-items: center; gap: 14px;
+            padding: 14px 20px; border-bottom: 1px solid var(--border-light);
+            transition: background 0.12s;
+        }
+        .task-item:hover { background: var(--bg-hover); }
+        .task-item:last-child { border-bottom: none; }
+
+        .task-progress-wrap { width: 130px; flex-shrink: 0; }
+        .task-pg-bar {
+            height: 6px; background: var(--bg-body); border-radius: 3px; overflow: hidden;
+        }
+        .task-pg-fill {
+            height: 100%; background: linear-gradient(90deg, var(--color-primary), #6B8CF5);
+            border-radius: 3px; transition: width 0.5s ease;
+        }
+        .task-info { flex: 1; min-width: 0; }
+        .task-name { font-size: 13px; font-weight: 500; color: var(--text-primary); }
+        .task-agent { font-size: 11px; color: var(--text-tertiary); margin-top: 2px; }
+
+        .ts-badge {
+            font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 4px;
+            white-space: nowrap;
+        }
+        .ts-running { background: var(--color-primary-bg); color: var(--color-primary); }
+        .ts-done { background: var(--color-success-bg); color: var(--color-success); }
+        .ts-fail { background: var(--color-danger-bg); color: var(--color-danger); }
+        .ts-queued { background: var(--bg-body); color: var(--text-secondary); }
+
+        /* 终端日志面板 */
+        .terminal-panel {
+            background: #0D1117; border-radius: var(--radius-lg); overflow: hidden;
+        }
+        .term-header {
+            display: flex; align-items: center; gap: 8px;
+            padding: 10px 16px; background: #161B22; border-bottom: 1px solid #30363D;
+        }
+        .term-dot { width: 12px; height: 12px; border-radius: 50%; }
+        .td-red { background: #FF5F57; } .td-yellow { background: #FEBC2E; } .td-green { background: #28C840; }
+        .term-title { font-size: 12px; color: #8B949E; margin-left: 8px; }
+        .term-actions { margin-left: auto; display: flex; gap: 6px; }
+        .term-action-btn {
+            padding: 3px 10px; background: #21262D; border: 1px solid #30363D;
+            border-radius: 4px; color: #8B949E; font-size: 11px; cursor: pointer;
+        }
+        .term-action-btn:hover { color: #C9D1D9; border-color: #8B949E; }
+
+        .term-body {
+            padding: 14px 18px; font-family: 'JetBrains Mono','Fira Code',Consolas,monospace;
+            font-size: 12px; line-height: 1.75; color: #C9D1D9;
+            max-height: 220px; overflow-y: auto;
+        }
+        .log-line { margin-bottom: 1px; }
+        .lt { color: #6E7681; }
+        .li-info { color: #58A6FF; }
+        .li-warn { color: #D29922; }
+        .li-ok { color: #3FB950; }
+        .li-err { color: #F85149; }
+
+        /* 新建任务弹窗 */
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+            display: none; align-items: center; justify-content: center; z-index: 1000;
+        }
+        .modal-overlay.show { display: flex; animation: fadeIn 0.2s ease; }
+        @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+        .modal-box {
+            background: var(--bg-white); border-radius: var(--radius-xl);
+            width: 500px; max-height: 80vh; overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+        }
+        .modal-head {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 18px 24px; border-bottom: 1px solid var(--border-color);
+        }
+        .modal-head h3 { font-size: 16px; font-weight: 600; }
+        .m-close {
+            width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+            border: none; background: transparent; border-radius: var(--radius-sm);
+            cursor: pointer; color: var(--text-tertiary); font-size: 16px;
+        }
+        .m-close:hover { background: var(--bg-hover); }
+        .modal-body { padding: 24px; }
+        .form-group { margin-bottom: 18px; }
+        .form-label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; }
+        .form-input {
+            width: 100%; height: 36px; padding: 0 12px;
+            border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+            font-size: 13px; transition: all 0.2s;
+        }
+        .form-input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-bg); outline: none; }
+        .form-textarea {
+            width: 100%; min-height: 72px; padding: 8px 12px;
+            border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+            font-size: 13px; resize: vertical; font-family: inherit;
+        }
+        .form-textarea:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-bg); outline: none; }
+        .modal-foot {
+            display: flex; justify-content: flex-end; gap: 10px;
+            padding: 16px 24px; border-top: 1px solid var(--border-color);
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-layout">
+
+    <!-- ========== 左侧导航栏 (公共) ========== -->
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <div class="logo-icon">IM</div><span class="logo-text">IM-Plus</span>
+        </div>
+        <div class="nav-group-title">工作台</div>
+        <nav class="nav-list">
+            <a class="nav-item" href="chat.html"><span class="nav-icon">💬</span><span class="nav-label">对话</span><span class="nav-badge">5</span></a>
+            <a class="nav-item" href="schedule.html"><span class="nav-icon">📅</span><span class="nav-label">日程</span></a>
+            <a class="nav-item" href="robot.html"><span class="nav-icon">🤖</span><span class="nav-label">机器人</span></a>
+            <a class="nav-item active" href="agent.html"><span class="nav-icon">⚡</span><span class="nav-label">Agent</span><span class="nav-badge" style="background:var(--color-warning)">3</span></a>
+        </nav>
+        <div class="nav-group-title">工具</div>
+        <nav class="nav-list">
+            <a class="nav-item" href="tools.html"><span class="nav-icon">🧰</span><span class="nav-label">IT工具箱</span></a>
+            <a class="nav-item" href="settings.html"><span class="nav-icon">⚙️</span><span class="nav-label">设置</span></a>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="sidebar-user">
+                <div class="user-avatar" style="background:linear-gradient(135deg,#667eea,#764ba2)">WY</div>
+                <div class="user-info"><div class="user-name">王元</div><div class="user-email">wy@im-plus.com</div></div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ========== 右侧主内容区 ========== -->
+    <main class="main-area">
+        <header class="top-header">
+            <div class="search-bar">
+                <span class="search-icon">🔍</span>
+                <input type="text" placeholder="搜索Agent、任务..." id="globalSearch">
+                <span class="search-shortcut">⌘K</span>
+            </div>
+            <div class="header-actions">
+                <button class="btn btn-primary" onclick="openTaskModal()">＋ 新建任务</button>
+                <button class="header-action-btn" title="刷新" onclick="refreshTasks()">🔄</button>
+            </div>
+        </header>
+
+        <div class="content-area">
+            <div class="agent-page">
+
+                <!-- 页面标题 + 统计 -->
+                <div class="agent-header">
+                    <h1>Agent 工作台</h1>
+                    <div class="stats-row">
+                        <div class="stat-box">
+                            <div class="stat-num" id="statOnline">3</div>
+                            <div class="stat-label">在线 Agent</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-num" id="statRunning">8</div>
+                            <div class="stat-label">运行中</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-num" id="statDone">156</div>
+                            <div class="stat-label">已完成</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-num" style="color:var(--color-success)">97%</div>
+                            <div class="stat-label">成功率</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Agent 卡片网格 -->
+                <div class="agent-grid">
+
+                    <!-- Claude Code Agent -->
+                    <div class="agent-card claude" onclick="showAgentDetail('claude')">
+                        <div class="ac-top">
+                            <div class="ac-info">
+                                <div class="ac-icon claude-bg">⚡</div>
+                                <div>
+                                    <div class="ac-name-row">
+                                        <span class="ac-name">Claude Code Agent</span>
+                                        <span class="platform-tag pt-claude">Anthropic</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="status-badge">
+                                <span class="sb-dot sb-online"></span>
+                                <span style="color:var(--color-success)">运行中</span>
+                            </div>
+                        </div>
+                        <div class="ac-desc">
+                            智能编程助手，支持代码编写、重构、调试、测试生成。集成 Claude 3.5 Sonnet 模型，具备强大的代码理解与生成能力。
+                        </div>
+                        <div class="ac-footer">
+                            <span class="ac-tasks">5 个活跃任务</span>
+                            <button class="ac-btn" onclick="event.stopPropagation();manageAgent('claude')">管理</button>
+                        </div>
+                    </div>
+
+                    <!-- OpenClaw Agent -->
+                    <div class="agent-card openclaw" onclick="showAgentDetail('openclaw')">
+                        <div class="ac-top">
+                            <div class="ac-info">
+                                <div class="ac-icon oc-bg">🦀</div>
+                                <div>
+                                    <div class="ac-name-row">
+                                        <span class="ac-name">OpenClaw Agent</span>
+                                        <span class="platform-tag pt-oc">Rust生态</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="status-badge">
+                                <span class="sb-dot sb-online"></span>
+                                <span style="color:var(--color-success)">运行中</span>
+                            </div>
+                        </div>
+                        <div class="ac-desc">
+                            高性能自动化工具链，专注于系统级操作、文件处理、编译构建等底层任务的自动化执行，基于 Rust 实现。
+                        </div>
+                        <div class="ac-footer">
+                            <span class="ac-tasks">2 个活跃任务</span>
+                            <button class="ac-btn" onclick="event.stopPropagation();manageAgent('openclaw')">管理</button>
+                        </div>
+                    </div>
+
+                    <!-- Hermes Agent -->
+                    <div class="agent-card hermes" onclick="showAgentDetail('hermes')">
+                        <div class="ac-top">
+                            <div class="ac-info">
+                                <div class="ac-icon hm-bg">🔱</div>
+                                <div>
+                                    <div class="ac-name-row">
+                                        <span class="ac-name">Hermes Agent</span>
+                                        <span class="platform-tag pt-hm">多模型</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="status-badge">
+                                <span class="sb-dot sb-busy"></span>
+                                <span style="color:var(--color-warning)">繁忙</span>
+                            </div>
+                        </div>
+                        <div class="ac-desc">
+                            消息路由与分发中枢，支持多模型调度、工作流编排，是各Agent之间的协调者与消息中转站。
+                        </div>
+                        <div class="ac-footer">
+                            <span class="ac-tasks">1 个活跃任务</span>
+                            <button class="ac-btn" onclick="event.stopPropagation();manageAgent('hermes')">管理</button>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- 任务队列 -->
+                <div class="task-panel">
+                    <div class="tp-header">
+                        <div>
+                            <span class="tp-title">📋 任务队列</span>
+                            <span class="tp-sub" style="margin-left:12px;">8 运行中 · 3 排队中 · 156 已完成</span>
+                        </div>
+                        <div style="display:flex;gap:6px;">
+                            <button class="btn-text" style="font-size:12px;" onclick="filterTasks('all')">全部</button>
+                            <button class="btn-text" style="font-size:12px;" onclick="filterTasks('running')">运行中</button>
+                            <button class="btn-text" style="font-size:12px;" onclick="filterTasks('done')">已完成</button>
+                        </div>
+                    </div>
+
+                    <div id="taskListBody">
+                        <div class="task-item">
+                            <div class="task-progress-wrap">
+                                <div class="task-pg-bar"><div class="task-pg-fill" style="width:78%"></div></div>
+                            </div>
+                            <div class="task-info">
+                                <div class="task-name">重构 ChatWindow 组件 - 性能优化</div>
+                                <div class="task-agent">Claude Code Agent · 预计剩余 5min</div>
+                            </div>
+                            <span class="ts-badge ts-running">运行中</span>
+                        </div>
+                        <div class="task-item">
+                            <div class="task-progress-wrap">
+                                <div class="task-pg-bar"><div class="task-pg-fill" style="width:45%"></div></div>
+                            </div>
+                            <div class="task-info">
+                                <div class="task-name">构建项目依赖树分析</div>
+                                <div class="task-agent">OpenClaw Agent · 预计剩余 12min</div>
+                            </div>
+                            <span class="ts-badge ts-running">运行中</span>
+                        </div>
+                        <div class="task-item">
+                            <div class="task-progress-wrap">
+                                <div class="task-pg-bar"><div class="task-pg-fill" style="width:92%"></div></div>
+                            </div>
+                            <div class="task-info">
+                                <div class="task-name">生成 REST API 接口文档 (OpenAPI 3.0)</div>
+                                <div class="task-agent">Claude Code Agent · 即将完成</div>
+                            </div>
+                            <span class="ts-badge ts-running">运行中</span>
+                        </div>
+                        <div class="task-item">
+                            <div class="task-progress-wrap">
+                                <div class="task-pg-bar"><div class="task-pg-fill" style="width:100%"></div></div>
+                            </div>
+                            <div class="task-info">
+                                <div class="task-name">单元测试覆盖率分析与报告</div>
+                                <div class="task-agent">Hermes Agent</div>
+                            </div>
+                            <span class="ts-badge ts-done">已完成</span>
+                        </div>
+                        <div class="task-item">
+                            <div class="task-progress-wrap">
+                                <div class="task-pg-bar"><div class="task-pg-fill" style="width:22%"></div></div>
+                            </div>
+                            <div class="task-info">
+                                <div class="task-name">数据库 Schema 迁移脚本生成</div>
+                                <div class="task-agent">OpenClaw Agent · 预计剩余 20min</div>
+                            </div>
+                            <span class="ts-badge ts-running">运行中</span>
+                        </div>
+                        <div class="task-item">
+                            <div class="task-progress-wrap">
+                                <div class="task-pg-bar"><div class="task-pg-fill" style="width:100%"></div></div>
+                            </div>
+                            <div class="task-info">
+                                <div class="task-name">WebSocket 连接池压力测试</div>
+                                <div class="task-agent">Hermes Agent</div>
+                            </div>
+                            <span class="ts-badge ts-done">已完成</span>
+                        </div>
+                        <div class="task-item">
+                            <div class="task-progress-wrap">
+                                <div class="task-pg-bar"><div class="task-pg-fill" style="width:60%"></div></div>
+                            </div>
+                            <div class="task-info">
+                                <div class="task-name">前端组件库文档自动生成</div>
+                                <div class="task-agent">Claude Code Agent · 预计剩余 8min</div>
+                            </div>
+                            <span class="ts-badge ts-running">运行中</span>
+                        </div>
+                        <div class="task-item">
+                            <div class="task-progress-wrap">
+                                <div class="task-pg-bar"><div class="task-pg-fill" style="width:0%"></div></div>
+                            </div>
+                            <div class="task-info">
+                                <div class="task-name">安全漏洞扫描 (SAST)</div>
+                                <div class="task-agent">OpenClaw Agent · 排队中</div>
+                            </div>
+                            <span class="ts-badge ts-queued">排队中</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 终端日志 -->
+                <div class="terminal-panel">
+                    <div class="term-header">
+                        <span class="term-dot td-red"></span>
+                        <span class="term-dot td-yellow"></span>
+                        <span class="term-dot td-green"></span>
+                        <span class="term-title">Agent 执行日志 — 实时输出</span>
+                        <div class="term-actions">
+                            <button class="term-action-btn" onclick="clearLogs()">清空</button>
+                            <button class="term-action-btn" onclick="toggleAutoScroll()">自动滚动</button>
+                        </div>
+                    </div>
+                    <div class="term-body" id="termBody">
+                        <div class="log-line"><span class="lt">[14:32:01]</span> <span class="li-info">[INFO]</span>  Claude Code Agent 启动任务 #1024: 重构 ChatWindow 组件</div>
+                        <div class="log-line"><span class="lt">[14:32:03]</span> <span class="li-info">[INFO]</span>  正在读取 src/components/ChatWindow.vue...</div>
+                        <div class="log-line"><span class="lt">[14:32:08]</span> <span class="li-warn">[WARN]</span>  发现潜在性能问题: 未使用 v-memo 优化列表渲染</div>
+                        <div class="log-line"><span class="lt">[14:32:08]</span> <span class="li-warn">[WARN]</span>  发现潜在性能问题: 消息列表缺少虚拟滚动支持</div>
+                        <div class="log-line"><span class="lt">[14:32:15]</span> <span class="li-ok">[SUCCESS]</span> 代码分析完成，发现 3 处优化点</div>
+                        <div class="log-line"><span class="lt">[14:32:16]</span> <span class="li-info">[INFO]</span>  开始生成重构方案...</div>
+                        <div class="log-line"><span class="lt">[14:32:28]</span> <span class="li-ok">[SUCCESS]</span>  重构方案已写入 /tmp/refactor-plan.md</div>
+                        <div class="log-line"><span class="lt">[14:33:05]</span> <span class="li-err">[ERROR]</span>  OpenClaw Agent: 编译依赖缺失 @tauri-apps/api@^2</div>
+                        <div class="log-line"><span class="lt">[14:33:06]</span> <span class="li-warn">[WARN]</span>  自动安装缺失依赖 pnpm add @tauri-apps/api</div>
+                        <div class="log-line"><span class="lt">[14:33:22]</span> <span class="li-ok">[SUCCESS]</span>  依赖安装完成 ✓ 重新启动构建流程</div>
+                        <div class="log-line"><span class="lt">[14:34:10]</span> <span class="li-info">[INFO]</span>  Hermes Agent: 任务调度器心跳正常，当前负载 67%</div>
+                        <div class="log-line"><span class="lt">[14:35:00]</span> <span class="li-ok">[SUCCESS]</span>  Claude Code Agent: 任务 #1024 进度更新 78%</div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- 新建任务弹窗 -->
+<div class="modal-overlay" id="taskModal">
+    <div class="modal-box">
+        <div class="modal-head">
+            <h3>新建 Agent 任务</h3>
+            <button class="m-close" onclick="closeTaskModal()">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label class="form-label">选择 Agent *</label>
+                <select class="form-input" id="selAgent">
+                    <option value="claude">Claude Code Agent - 编程助手</option>
+                    <option value="openclaw">OpenClaw Agent - 系统自动化</option>
+                    <option value="hermes">Hermes Agent - 协调调度</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">任务名称 *</label>
+                <input class="form-input" type="text" placeholder="输入任务描述..." id="taskName">
+            </div>
+            <div class="form-group">
+                <label class="form-label">详细指令</label>
+                <textarea class="form-textarea" placeholder="输入具体的任务指令或要求..." id="taskDesc"></textarea>
+            </div>
+            <div class="form-group">
+                <label class="form-label">优先级</label>
+                <select class="form-input" id="taskPriority">
+                    <option value="normal">普通</option>
+                    <option value="high">高优先级</option>
+                    <option value="urgent">紧急</option>
+                </select>
+            </div>
+        </div>
+        <div class="modal-foot">
+            <button class="btn btn-default" onclick="closeTaskModal()">取消</button>
+            <button class="btn btn-primary" onclick="submitTask()">提交任务</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * 显示Agent详情
+ */
+function showAgentDetail(agentId) {
+    const names = { claude: 'Claude Code', openclaw: 'OpenClaw', hermes: 'Hermes' };
+    alert(`查看 ${names[agentId]} Agent 详细信息...`);
+}
+
+/**
+ * 管理Agent
+ */
+function manageAgent(agentId) {
+    const names = { claude: 'Claude Code', openclaw: 'OpenClaw', hermes: 'Hermes' };
+    alert(`打开 ${names[agentId]} Agent 管理面板...`);
+}
+
+/**
+ * 打开新建任务弹窗
+ */
+function openTaskModal() {
+    document.getElementById('taskModal').classList.add('show');
+}
+
+/**
+ * 关闭任务弹窗
+ */
+function closeTaskModal() {
+    document.getElementById('taskModal').classList.remove('show');
+}
+
+/** 点击遮罩关闭 */
+document.getElementById('taskModal').addEventListener('click', function(e) {
+    if (e.target === this) closeTaskModal();
+});
+
+/**
+ * 提交新任务
+ */
+function submitTask() {
+    const name = document.getElementById('taskName').value.trim();
+    if (!name) { alert('请输入任务名称'); return; }
+    const agent = document.getElementById('selAgent').value;
+    alert(`任务「${name}」已提交给 ${agent}！`);
+    closeTaskModal();
+}
+
+/**
+ * 刷新任务状态（模拟进度动画）
+ */
+function refreshTasks() {
+    const fills = document.querySelectorAll('.task-pg-fill');
+    fills.forEach(fill => {
+        const current = parseInt(fill.style.width) || 0;
+        if (current < 100 && current > 0) {
+            fill.style.width = Math.min(current + Math.floor(Math.random() * 8), 99) + '%';
+        }
+    });
+}
+
+/**
+ * 过滤任务
+ */
+function filterTasks(type) {
+    alert(`筛选任务类型: ${type}`);
+}
+
+/**
+ * 清空终端日志
+ */
+function clearLogs() {
+    document.getElementById('termBody').innerHTML = '<div class="log-line" style="color:#6E7681;">--- 日志已清空 ---</div>';
+}
+
+/**
+ * 切换自动滚动
+ */
+let autoScroll = true;
+function toggleAutoScroll() {
+    autoScroll = !autoScroll;
+    alert(autoScroll ? '已开启自动滚动' : '已关闭自动滚动');
+}
+
+/** 全局搜索快捷键 */
+document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        document.getElementById('globalSearch').focus();
+    }
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>机器人 - IM-Plus</title>
+    <link rel="stylesheet" href="common.css">
+    <style>
+        /* ===== 机器人/AI对话模块专用样式 ===== */
+        .robot-layout { display: flex; height: 100%; }
+
+        /* 会话列表侧栏 */
+        .session-sidebar {
+            width: 260px; min-width: 260px;
+            background: var(--bg-white); border-right: 1px solid var(--border-color);
+            display: flex; flex-direction: column;
+        }
+        .session-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 14px 16px; border-bottom: 1px solid var(--border-color);
+        }
+        .session-title { font-size: 15px; font-weight: 600; }
+        .new-chat-btn {
+            display: flex; align-items: center; gap: 4px;
+            padding: 5px 12px; background: var(--color-primary);
+            color: white; border: none; border-radius: var(--radius-sm);
+            font-size: 12px; cursor: pointer; transition: all 0.2s;
+        }
+        .new-chat-btn:hover { background: var(--color-primary-hover); }
+
+        .session-list { flex: 1; overflow-y: auto; }
+
+        /** 会话项 */
+        .sess-item {
+            padding: 12px 16px; cursor: pointer;
+            border-bottom: 1px solid var(--border-light);
+            border-left: 3px solid transparent;
+            transition: all 0.15s;
+        }
+        .sess-item:hover { background: var(--bg-hover); }
+        .sess-item.active {
+            background: #F0F5FF; border-left-color: var(--color-primary);
+        }
+        .sess-name {
+            font-size: 13px; font-weight: 500; color: var(--text-primary);
+            margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .sess-preview {
+            font-size: 11px; color: var(--text-tertiary);
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .sess-model-tag {
+            display: inline-block; font-size: 10px; font-weight: 500;
+            padding: 2px 7px; margin-top: 5px;
+            background: var(--color-primary-bg); color: var(--color-primary);
+            border-radius: 4px;
+        }
+
+        /* 主聊天区 */
+        .robot-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+        /* 模型工具栏 */
+        .model-toolbar {
+            display: flex; align-items: center; gap: 20px;
+            padding: 10px 24px; background: var(--bg-white);
+            border-bottom: 1px solid var(--border-color);
+            flex-shrink: 0;
+        }
+        .model-selector {
+            display: flex; align-items: center; gap: 8px;
+            padding: 6px 14px; background: var(--bg-body);
+            border-radius: var(--radius-sm); cursor: pointer;
+            font-size: 13px; color: var(--text-primary);
+            border: 1px solid transparent; transition: all 0.2s;
+        }
+        .model-selector:hover { border-color: var(--border-color); background: var(--bg-white); }
+        .model-icon { font-size: 16px; }
+        .model-arrow { font-size: 10px; color: var(--text-tertiary); }
+
+        .param-group {
+            display: flex; align-items: center; gap: 8px;
+            font-size: 12px; color: var(--text-secondary);
+        }
+        .param-slider-wrap {
+            display: flex; align-items: center; gap: 6px;
+        }
+        .param-slider {
+            width: 80px; height: 4px; -webkit-appearance: none;
+            background: var(--border-color); border-radius: 2px; outline: none;
+        }
+        .param-slider::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 14px; height: 14px;
+            background: var(--color-primary); border-radius: 50%; cursor: pointer;
+        }
+        .param-val { font-size: 12px; color: var(--text-primary); font-weight: 500; min-width: 28px; }
+
+        /* 消息区域 */
+        .ai-msg-area { flex: 1; overflow-y: auto; padding: 20px 28px; }
+
+        .ai-msg {
+            max-width: 82%; margin-bottom: 22px;
+        }
+        .ai-msg.user-msg { margin-left: auto; }
+
+        .ai-msg-role-bar {
+            display: flex; align-items: center; gap: 8px;
+            font-size: 11px; font-weight: 500; color: var(--text-tertiary);
+            margin-bottom: 6px;
+        }
+        .ai-msg.user-msg .ai-msg-role-bar { justify-content: flex-end; color: rgba(255,255,255,0.55); }
+        .role-avatar-sm {
+            width: 18px; height: 18px; border-radius: 50%;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 9px; color: white; font-weight: 600;
+        }
+
+        .ai-bubble {
+            padding: 14px 18px; border-radius: var(--radius-lg);
+            font-size: 14px; line-height: 1.7;
+            box-shadow: var(--shadow-sm);
+        }
+        .ai-msg:not(.user-msg) .ai-bubble {
+            background: var(--bg-white); border: 1px solid var(--border-color);
+            border-top-left-radius: 4px;
+        }
+        .ai-msg.user-msg .ai-bubble {
+            background: var(--color-primary); color: white;
+            border-top-right-radius: 4px;
+        }
+
+        /* Markdown 渲染样式 */
+        .md-h1 { font-size: 19px; font-weight: 700; margin: 10px 0 8px; }
+        .md-h2 { font-size: 16px; font-weight: 600; margin: 8px 0 6px; color: var(--color-primary); }
+        .ai-msg.user-msg .md-h2 { color: rgba(255,255,255,0.9); }
+        .md-p { margin: 5px 0; }
+        .md-ul { padding-left: 20px; margin: 6px 0; }
+        .md-li { margin: 3px 0; list-style-type: disc; line-height: 1.6; }
+        .md-strong { font-weight: 600; }
+        .md-code {
+            background: rgba(51,112,255,0.08); color: var(--color-primary);
+            padding: 2px 6px; border-radius: 4px; font-family: 'JetBrains Mono','Fira Code',monospace;
+            font-size: 13px;
+        }
+        .ai-msg.user-msg .md-code { background: rgba(255,255,255,0.2); color: white; }
+
+        /* 代码块 */
+        .code-block {
+            background: #1E293B; color: #E2E8F0;
+            padding: 14px 16px; border-radius: var(--radius-md);
+            font-family: 'JetBrains Mono','Fira Code',monospace;
+            font-size: 12.5px; line-height: 1.65; margin: 10px 0;
+            overflow-x: auto; position: relative;
+        }
+        .cb-lang {
+            position: absolute; top: 8px; right: 10px;
+            font-size: 10px; color: #64748B; text-transform: uppercase;
+        }
+        .cb-kw { color: #C084FC; }
+        .cb-str { color: #34D399; }
+        .cb-cmt { color: #64748B; }
+        .cb-fn { color: #60A5FA; }
+        .cb-num { color: #F59E0B; }
+
+        /* 打字指示器 */
+        .typing-row {
+            display: flex; gap: 6px; padding: 10px 14px;
+        }
+        .typing-dot {
+            width: 7px; height: 7px;
+            background: var(--color-primary); border-radius: 50%;
+            animation: typeBounce 1.4s infinite both;
+        }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes typeBounce {
+            0%,80%,100% { opacity:0.25; transform:scale(0.75); }
+            40% { opacity:1; transform:scale(1); }
+        }
+
+        /* 输入区域 */
+        .robot-input-area {
+            padding: 14px 24px 18px; background: var(--bg-white);
+            border-top: 1px solid var(--border-color); flex-shrink: 0;
+        }
+        .prompt-chips {
+            display: flex; gap: 6px; margin-bottom: 10px;
+            overflow-x: auto; padding-bottom: 2px;
+        }
+        .prompt-chip {
+            padding: 5px 13px; background: var(--bg-body);
+            border: 1px solid var(--border-color); border-radius: 16px;
+            font-size: 12px; color: var(--text-secondary); white-space: nowrap;
+            cursor: pointer; transition: all 0.15s;
+        }
+        .prompt-chip:hover { border-color: var(--color-primary); color: var(--color-primary); }
+
+        /* Token 计数器 */
+        .token-counter {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-top: 8px; font-size: 11px; color: var(--text-tertiary);
+        }
+        .token-count { display: flex; align-items: center; gap: 4px; }
+        .token-bar {
+            width: 60px; height: 3px; background: var(--bg-body);
+            border-radius: 2px; overflow: hidden;
+        }
+        .token-fill { height: 100%; background: var(--color-primary); border-radius: 2px; transition: width 0.3s; }
+
+        /* 复制按钮 */
+        .copy-btn {
+            position: absolute; top: 8px; right: 50px;
+            padding: 3px 8px; font-size: 11px; background: rgba(255,255,255,0.1);
+            color: #94A3B8; border: none; border-radius: 4px; cursor: pointer;
+            transition: all 0.15s;
+        }
+        .copy-btn:hover { background: rgba(255,255,255,0.2); color: #E2E8F0; }
+    </style>
+</head>
+<body>
+
+<div class="app-layout">
+
+    <!-- ========== 左侧导航栏 (公共) ========== -->
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <div class="logo-icon">IM</div><span class="logo-text">IM-Plus</span>
+        </div>
+        <div class="nav-group-title">工作台</div>
+        <nav class="nav-list">
+            <a class="nav-item" href="chat.html"><span class="nav-icon">💬</span><span class="nav-label">对话</span><span class="nav-badge">5</span></a>
+            <a class="nav-item" href="schedule.html"><span class="nav-icon">📅</span><span class="nav-label">日程</span></a>
+            <a class="nav-item active" href="robot.html"><span class="nav-icon">🤖</span><span class="nav-label">机器人</span></a>
+            <a class="nav-item" href="agent.html"><span class="nav-icon">⚡</span><span class="nav-label">Agent</span><span class="nav-badge" style="background:var(--color-warning)">3</span></a>
+        </nav>
+        <div class="nav-group-title">工具</div>
+        <nav class="nav-list">
+            <a class="nav-item" href="tools.html"><span class="nav-icon">🧰</span><span class="nav-label">IT工具箱</span></a>
+            <a class="nav-item" href="settings.html"><span class="nav-icon">⚙️</span><span class="nav-label">设置</span></a>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="sidebar-user">
+                <div class="user-avatar" style="background:linear-gradient(135deg,#667eea,#764ba2)">WY</div>
+                <div class="user-info"><div class="user-name">王元</div><div class="user-email">wy@im-plus.com</div></div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ========== 右侧主内容区 ========== -->
+    <main class="main-area">
+        <header class="top-header">
+            <div class="search-bar">
+                <span class="search-icon">🔍</span>
+                <input type="text" placeholder="搜索AI会话历史..." id="globalSearch">
+                <span class="search-shortcut">⌘K</span>
+            </div>
+            <div class="header-actions">
+                <button class="header-action-btn" title="通知">🔔<span class="dot"></span></button>
+                <button class="header-action-btn" title="使用帮助">❓</button>
+            </div>
+        </header>
+
+        <div class="content-area">
+            <div class="robot-layout">
+
+                <!-- 左侧：会话列表 -->
+                <aside class="session-sidebar">
+                    <div class="session-header">
+                        <span class="session-title">AI 对话</span>
+                        <button class="new-chat-btn" onclick="newSession()">＋ 新对话</button>
+                    </div>
+                    <div class="session-list" id="sessionList">
+                        <div class="sess-item active" onclick="selectSession(this)">
+                            <div class="sess-name">IM架构设计讨论</div>
+                            <div class="sess-preview">基于Tauri 2的桌面应用架构方案分析...</div>
+                            <span class="sess-model-tag">GPT-4o</span>
+                        </div>
+                        <div class="sess-item" onclick="selectSession(this)">
+                            <div class="sess-name">代码审查助手</div>
+                            <div class="sess-preview">审查 src/components/ChatWindow.vue 组件...</div>
+                            <span class="sess-model-tag">Claude 3.5</span>
+                        </div>
+                        <div class="sess-item" onclick="selectSession(this)">
+                            <div class="sess-name">API文档自动生成</div>
+                            <div class="sess-preview">根据接口定义生成OpenAPI文档...</div>
+                            <span class="sess-model-tag">GPT-4o</span>
+                        </div>
+                        <div class="sess-item" onclick="selectSession(this)">
+                            <div class="sess-name">Bug排查分析</div>
+                            <div class="sess-preview">消息推送延迟问题根因定位与修复...</div>
+                            <span class="sess-model-tag">Claude 3.5</span>
+                        </div>
+                        <div class="sess-item" onclick="selectSession(this)">
+                            <div class="sess-name">数据库Schema设计</div>
+                            <div class="sess-preview">设计用户、消息、会话等核心表结构...</div>
+                            <span class="sess-model-tag">GPT-4o</span>
+                        </div>
+                        <div class="sess-item" onclick="selectSession(this)">
+                            <div class="sess-name">性能优化建议</div>
+                            <div class="sess-preview">分析前端渲染性能瓶颈，提出优化方案...</div>
+                            <span class="sess-model-tag">Claude 3.5</span>
+                        </div>
+                    </div>
+                </aside>
+
+                <!-- 右侧：AI聊天主体 -->
+                <section class="robot-main">
+
+                    <!-- 模型选择工具栏 -->
+                    <div class="model-toolbar">
+                        <div class="model-selector" onclick="toggleModelMenu()">
+                            <span class="model-icon">🤖</span>
+                            <span id="currentModel">Dify · GPT-4o</span>
+                            <span class="model-arrow">▾</span>
+                        </div>
+                        <div class="param-group">
+                            <span>Temperature</span>
+                            <div class="param-slider-wrap">
+                                <input type="range" class="param-slider" value="70" min="0" max="100"
+                                    oninput="document.getElementById('tempVal').textContent=(this.value/100).toFixed(1)">
+                                <span class="param-val" id="tempVal">0.7</span>
+                            </div>
+                        </div>
+                        <div class="param-group">
+                            <span>Max Tokens</span>
+                            <div class="param-slider-wrap">
+                                <input type="range" class="param-slider" value="40" min="0" max="100"
+                                    oninput="document.getElementById('tokVal').textContent=this.value*100">
+                                <span class="param-val" id="tokVal">4000</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 消息列表 -->
+                    <div class="ai-msg-area" id="aiMsgArea">
+
+                        <!-- 用户消息 -->
+                        <div class="ai-msg user-msg">
+                            <div class="ai-msg-role-bar">
+                                你 · 刚刚
+                            </div>
+                            <div class="ai-bubble">
+                                请帮我分析一下 IM-Plus 应用的整体架构设计，包括前端组件分层、状态管理方案、以及与后端通信的设计模式。我们使用 Tauri 2 + Vue 3 + TypeScript 技术栈。
+                            </div>
+                        </div>
+
+                        <!-- AI回复 -->
+                        <div class="ai-msg">
+                            <div class="ai-msg-role-bar">
+                                <span class="role-avatar-sm" style="background:linear-gradient(135deg,#3370FF,#6B8CF5)">AI</span>
+                                Dify GPT-4o · 刚刚
+                            </div>
+                            <div class="ai-bubble">
+                                <div class="md-h1">IM-Plus 架构设计方案</div>
+                                <p class="md-p">基于 Tauri 2 + Vue 3 + TypeScript 的桌面即时通讯应用，以下是推荐的架构设计方案：</p>
+
+                                <div class="md-h2">1. 前端组件分层</div>
+                                <ul class="md-ul">
+                                    <li class="md-li"><strong>Pages 层</strong>：路由级页面（ChatPage, SchedulePage 等）</li>
+                                    <li class="md-li"><strong>Features 层</strong>：业务功能模块（MessageList, ConversationList）</li>
+                                    <li class="md-li"><strong>Components 层</strong>：通用UI组件（Avatar, Bubble, Button）</li>
+                                    <li class="md-li"><strong>Composables 层</strong>：逻辑复用（useWebSocket, useAuth）</li>
+                                </ul>
+
+                                <div class="md-h2">2. 状态管理方案</div>
+                                <p class="md-p">推荐使用 <span class="md-code">Pinia</span> + 模块化 Store 设计：</p>
+
+                                <div class="code-block">
+                                    <span class="cb-lang">typescript</span>
+<span class="cb-cmt">// stores/chat.ts</span>
+<span class="cb-kw">export const</span> useChatStore = defineStore(<span class="cb-str">'chat'</span>, () => {
+  <span class="cb-kw">const</span> conversations = ref&lt;<span class="cb-fn">Conversation</span>[]&gt;([])
+  <span class="cb-kw">const</span> activeConvId = ref&lt;<span class="cb-fn">string</span>&gt;(<span class="cb-str">''</span>)
+  <span class="cb-kw">const</span> messages = ref&lt;<span class="cb-fn">Map</span>&lt;<span class="cb-fn">string</span>, <span class="cb-fn">Message</span>[]&gt;&gt;(<span class="cb-kw">new</span> Map())
+
+  <span class="cb-kw">return</span> { conversations, activeConvId, messages }
+})
+                                </div>
+
+                                <div class="md-h2">3. 后端通信设计</div>
+                                <ul class="md-ul">
+                                    <li class="md-li">实时消息：<span class="md-code">WebSocket</span>（通过 Tauri IPC Bridge）</li>
+                                    <li class="md-li">REST API：<span class="md-code">axios</span> + 拦截器统一处理认证</li>
+                                    <li class="md-li">本地数据：<span class="md-code">SQLite</span>（通过 Tauri SQL 插件）</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <!-- 正在输入指示器 -->
+                        <div class="ai-msg" id="typingMsg">
+                            <div class="ai-msg-role-bar">
+                                <span class="role-avatar-sm" style="background:linear-gradient(135deg,#3370FF,#6B8CF5)">AI</span>
+                                Dify GPT-4o · 正在输入...
+                            </div>
+                            <div class="ai-bubble">
+                                <div class="typing-row">
+                                    <span class="typing-dot"></span>
+                                    <span class="typing-dot"></span>
+                                    <span class="typing-dot"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 输入区域 -->
+                    <div class="robot-input-area">
+                        <div class="prompt-chips">
+                            <span class="prompt-chip" onclick="insertPrompt('总结以上对话内容')">💡 总结对话</span>
+                            <span class="prompt-chip" onclick="insertPrompt('根据以上内容生成技术文档')">📝 生成文档</span>
+                            <span class="prompt-chip" onclick="insertPrompt('请分析代码中的潜在问题')">🔍 代码分析</span>
+                            <span class="prompt-chip" onclick="insertPrompt('给出修复建议和代码示例')">🐛 Bug修复</span>
+                            <span class="prompt-chip" onclick="insertPrompt('优化现有方案的实现细节')">✨ 优化建议</span>
+                        </div>
+                        <div class="input-box-wrap" style="display:flex;align-items:flex-end;gap:10px;background:var(--bg-body);border:1px solid var(--border-color);border-radius:var(--radius-lg);padding:8px 14px;">
+                            <textarea class="chat-textarea" id="aiInput" rows="2"
+                                placeholder="向 AI 助手提问... (Enter发送)"
+                                onkeydown="handleAiKeydown(event)" oninput="updateTokenCount()"
+                                style="flex:1;border:none;background:transparent;resize:none;outline:none;font-size:14px;line-height:1.6;font-family:inherit;max-height:120px;"></textarea>
+                            <button class="send-btn" id="aiSendBtn" onclick="sendAiMessage()" disabled
+                                style="width:34px;height:34px;display:flex;align-items:center;justify-content:center;border:none;background:var(--color-primary);color:white;border-radius:50%;cursor:pointer;font-size:16px;transition:all 0.2s;">➤</button>
+                        </div>
+                        <div class="token-counter">
+                            <div class="token-count">
+                                <span>📊 Tokens:</span>
+                                <span id="tokenDisplay">0 / 8000</span>
+                                <div class="token-bar"><div class="token-fill" id="tokenFillBar" style="width:0%"></div></div>
+                            </div>
+                            <span>按 Enter 发送，Shift+Enter 换行</span>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+/**
+ * 选择AI会话
+ */
+function selectSession(el) {
+    document.querySelectorAll('.sess-item').forEach(s => s.classList.remove('active'));
+    el.classList.add('active');
+}
+
+/**
+ * 新建AI会话
+ */
+function newSession() {
+    const list = document.getElementById('sessionList');
+    const newItem = document.createElement('div');
+    newItem.className = 'sess-item active';
+    newItem.onclick = function() { selectSession(this); };
+    newItem.innerHTML = `
+        <div class="sess-name">新对话 ${list.children.length + 1}</div>
+        <div class="sess-preview">开始新的AI对话...</div>
+        <span class="sess-model-tag">${document.getElementById('currentModel').textContent.split('·')[1] || 'GPT-4o'}</span>
+    `;
+    list.querySelectorAll('.sess-item').forEach(s => s.classList.remove('active'));
+    list.insertBefore(newItem, list.firstChild);
+
+    // 清空消息区
+    document.getElementById('aiMsgArea').innerHTML = '';
+}
+
+/**
+ * 处理AI输入框键盘事件
+ */
+function handleAiKeydown(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendAiMessage();
+    }
+}
+
+/** 更新Token计数显示 */
+function updateTokenCount() {
+    const input = document.getElementById('aiInput');
+    const sendBtn = document.getElementById('aiSendBtn');
+    const count = input.value.length;
+    const max = 8000;
+
+    sendBtn.disabled = !input.value.trim();
+
+    document.getElementById('tokenDisplay').textContent = `${count} / ${max}`;
+    const pct = Math.min((count / max) * 100, 100);
+    document.getElementById('tokenFillBar').style.width = pct + '%';
+    
+    // 超出警告色
+    const fillBar = document.getElementById('tokenFillBar');
+    fillBar.style.background = pct > 90 ? 'var(--color-danger)' : pct > 70 ? 'var(--color-warning)' : 'var(--color-primary)';
+}
+
+/**
+ * 发送AI消息并模拟流式回复
+ */
+function sendAiMessage() {
+    const input = document.getElementById('aiInput');
+    const area = document.getElementById('aiMsgArea');
+    const text = input.value.trim();
+    if (!text) return;
+
+    const now = new Date();
+    const timeStr = now.getHours().toString().padStart(2,'0') + ':' + 
+                    now.getMinutes().toString().padStart(2,'0');
+
+    /** 移除正在输入提示 */
+    const typingEl = document.getElementById('typingMsg');
+    if (typingEl) typingEl.remove();
+
+    /** 添加用户消息 */
+    const userMsg = document.createElement('div');
+    userMsg.className = 'ai-msg user-msg';
+    userMsg.innerHTML = `
+        <div class="ai-msg-role-bar">你 · ${timeStr}</div>
+        <div class="ai-bubble">${escapeHtml(text)}</div>
+    `;
+    area.appendChild(userMsg);
+
+    input.value = '';
+    updateTokenCount();
+
+    /** 显示打字动画 */
+    const typingRow = document.createElement('div');
+    typingRow.className = 'ai-msg';
+    typingRow.id = 'typingMsg';
+    typingRow.innerHTML = `
+        <div class="ai-msg-role-bar">
+            <span class="role-avatar-sm" style="background:linear-gradient(135deg,#3370FF,#6B8CF5)">AI</span>
+            Dify ${document.getElementById('currentModel').textContent} · 正在思考...
+        </div>
+        <div class="ai-bubble">
+            <div class="typing-row">
+                <span class="typing-dot"></span>
+                <span class="typing-dot"></span>
+                <span class="typing-dot"></span>
+            </div>
+        </div>
+    `;
+    area.appendChild(typingRow);
+    area.scrollTop = area.scrollHeight;
+
+    /** 模拟延迟后返回回复 */
+    setTimeout(() => {
+        const replies = [
+            `<div class="md-h2">分析结果</div>
+<p class="md-p">关于您提到的「${escapeHtml(text.substring(0,30))}...」，以下是我的分析和建议：</p>
+<ul class="md-ul">
+<li class="md-li">这是一个很好的切入点，建议从数据层开始梳理</li>
+<li class="md-li">可以参考现有的最佳实践进行优化</li>
+<li class="md-li">推荐使用 TypeScript 严格模式确保类型安全</li>
+</ul>
+<div class="code-block">
+<span class="cb-lang">typescript</span>
+<span class="cb-kw">// 推荐的实现方式</span>
+<span class="cb-kw">const</span> result = <span class="cb-kw">await</span> processData(input)
+console.<span class="cb-fn">log</span>(result)
+</div>`,
+            `<div class="md-h2">详细解答</div>
+<p class="md-p">收到您的问题！经过分析，我认为关键点在于：</p>
+<p class="md-p"><strong>1.</strong> 首先需要明确需求边界<br>
+<strong>2.</strong> 然后选择合适的技术方案<br>
+<strong>3.</strong> 最后逐步迭代验证</p>
+<div class="md-h2">下一步建议</div>
+<ul class="md-ul">
+<li class="md-li">创建原型验证核心流程</li>
+<li class="md-li">编写单元测试覆盖关键路径</li>
+<li class="md-li">进行性能基准测试</li>
+</ul>`
+        ];
+
+        const replyHtml = replies[Math.floor(Math.random() * replies.length)];
+        const replyTime = new Date();
+        const replyTimeStr = replyTime.getHours().toString().padStart(2,'0') + ':' + 
+                             replyTime.getMinutes().toString().padStart(2,'0');
+
+        typingRow.innerHTML = `
+            <div class="ai-msg-role-bar">
+                <span class="role-avatar-sm" style="background:linear-gradient(135deg,#3370FF,#6B8CF5)">AI</span>
+                Dify ${document.getElementById('currentModel').textContent} · ${replyTimeStr}
+            </div>
+            <div class="ai-bubble">${replyHtml}</div>
+        `;
+        typingRow.id = '';
+        area.scrollTop = area.scrollHeight;
+    }, 1500 + Math.random() * 2000);
+}
+
+/**
+ * 插入快捷提示词
+ */
+function insertPrompt(text) {
+    const input = document.getElementById('aiInput');
+    input.value = text;
+    input.focus();
+    updateTokenCount();
+}
+
+/**
+ * HTML转义
+ */
+function escapeHtml(text) {
+    const d = document.createElement('div'); d.textContent = text; return d.innerHTML;
+}
+
+/**
+ * 切换模型选择菜单
+ */
+function toggleModelMenu() {
+    alert('打开模型选择面板：GPT-4o / Claude 3.5 Sonnet / Gemini Pro ...');
+}
+
+/** 全局搜索快捷键 */
+document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault(); document.getElementById('globalSearch').focus();
+    }
+});
+</script>
+
+</body>
+</html>
